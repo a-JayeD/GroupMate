@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment & secrets — never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# Test & coverage output
+coverage/
+.nyc_output/
+
+# Local Claude Code settings
+.claude/settings.local.json

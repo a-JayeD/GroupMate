@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>My Requests · ProjectMate</title>
+    <meta name="theme-color" content="#F7F8FA" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body data-page="my-requests">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="backdrop" aria-hidden="true"></div>
+    <header id="app-header"></header>
+
+    <main class="page container" id="main" style="max-width: 860px">
+      <div class="page-head">
+        <div>
+          <h1>My Requests</h1>
+          <p>Invitations from group creators and the requests you've sent.</p>
+        </div>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Request types" id="tabs">
+        <button type="button" role="tab" id="tab-invitations" aria-controls="panel" data-tab="invitations" aria-selected="false">
+          <span>Invitations</span><span class="count-badge" data-count="invitations" hidden></span>
+        </button>
+        <button type="button" role="tab" id="tab-pending" aria-controls="panel" data-tab="pending" aria-selected="false">
+          <span>Pending</span><span class="count-badge" data-count="pending" hidden></span>
+        </button>
+        <button type="button" role="tab" id="tab-previous" aria-controls="panel" data-tab="previous" aria-selected="false">
+          <span>Previous</span>
+        </button>
+      </div>
+
+      <div id="panel" role="tabpanel" style="margin-top: 18px"></div>
+    </main>
+
+    <footer id="app-footer"></footer>
+    <script type="module" src="/js/requests.js"></script>
+  </body>
+</html>

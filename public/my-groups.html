@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>My Groups · ProjectMate</title>
+    <meta name="theme-color" content="#F7F8FA" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body data-page="my-groups">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="backdrop" aria-hidden="true"></div>
+    <header id="app-header"></header>
+
+    <main class="page container" id="main">
+      <div class="page-head">
+        <div>
+          <h1>My Groups</h1>
+          <p>Groups you created or joined. You can be in one group per course each semester.</p>
+        </div>
+        <a class="btn btn-primary" href="/create-group">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          <span>Create group</span>
+        </a>
+      </div>
+      <div id="groups-root"></div>
+    </main>
+
+    <footer id="app-footer"></footer>
+    <script type="module" src="/js/my-groups.js"></script>
+  </body>
+</html>

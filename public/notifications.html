@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Notifications · ProjectMate</title>
+    <meta name="theme-color" content="#F7F8FA" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body data-page="notifications">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="backdrop" aria-hidden="true"></div>
+    <header id="app-header"></header>
+
+    <main class="page container" id="main" style="max-width: 760px">
+      <div class="page-head">
+        <div>
+          <h1>Notifications</h1>
+          <p>Requests, invitations and updates about your groups.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="mark-all" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></svg>
+          <span>Mark all as read</span>
+        </button>
+      </div>
+      <div id="list-root"></div>
+      <div class="center" style="margin-top: 18px">
+        <button type="button" class="btn btn-secondary" id="load-more" hidden><span>Load older</span></button>
+      </div>
+    </main>
+
+    <footer id="app-footer"></footer>
+    <script type="module" src="/js/notifications.js"></script>
+  </body>
+</html>

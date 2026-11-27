@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Explore groups · ProjectMate</title>
+    <meta name="theme-color" content="#F7F8FA" />
+    <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/main.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body data-page="explore">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="backdrop" aria-hidden="true"></div>
+    <header id="app-header"></header>
+
+    <main class="page container" id="main">
+      <section class="hero card card--accent" aria-labelledby="hero-title">
+        <p class="small strong text-accent" data-greeting>&nbsp;</p>
+        <h1 id="hero-title">Find your people. <span>Build better projects.</span></h1>
+        <p>Pick a course and semester to see groups that are looking for teammates.</p>
+
+        <form class="filters" id="filters" role="search" aria-label="Filter groups">
+          <div class="field">
+            <label class="label" for="course">Course</label>
+            <select class="select" id="course" name="course" disabled>
+              <option value="">Loading courses…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="term">Semester</label>
+            <select class="select" id="term" name="term" disabled>
+              <option value="">Loading…</option>
+            </select>
+          </div>
+          <div class="filters__action">
+            <a class="btn btn-secondary btn-block" href="/create-group" data-create-link>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+              <span>Create group</span>
+            </a>
+          </div>
+        </form>
+      </section>
+
+      <div class="results-head">
+        <h2 data-results-title>Recruiting now</h2>
+        <span class="muted small" data-results-count aria-live="polite"></span>
+      </div>
+
+      <div id="results" aria-live="polite"></div>
+      <div class="center" style="margin-top: 22px">
+        <button type="button" class="btn btn-secondary" id="load-more" hidden><span>Load more groups</span></button>
+      </div>
+    </main>
+
+    <footer id="app-footer"></footer>
+    <script type="module" src="/js/dashboard.js"></script>
+  </body>
+</html>

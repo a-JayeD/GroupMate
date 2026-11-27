@@ -1,0 +1,722 @@
+=====================================================================
+        ProjectMate — সম্পূর্ণ Hosting Tutorial (Step by Step)
+        Supabase (Database + Storage)  +  GitHub  +  Render
+=====================================================================
+
+এই গাইডটি ফলো করলে আপনি ProjectMate সিস্টেমটি নিজের কম্পিউটারে
+চালাতে পারবেন এবং তারপর ইন্টারনেটে live (host) করতে পারবেন, যাতে
+সবাই একটা link দিয়ে ব্যবহার করতে পারে।
+
+প্রতিটি ধাপ ক্রমানুসারে করুন। কোনো ধাপ skip করবেন না।
+Command, button এর নাম এবং setting গুলো English এ রাখা হয়েছে, কারণ
+website গুলোতে আপনি ঠিক এই নামগুলোই দেখতে পাবেন।
+
+
+---------------------------------------------------------------------
+সূচিপত্র (Contents)
+---------------------------------------------------------------------
+  ধাপ ০  : সিস্টেমটা কীভাবে কাজ করে (Overview)
+  ধাপ ১  : যা যা লাগবে (Prerequisites)
+  ধাপ ২  : Supabase project তৈরি (Database)
+  ধাপ ৩  : Database connection string নেওয়া
+  ধাপ ৪  : Profile picture এর জন্য Storage bucket তৈরি
+  ধাপ ৫  : Supabase এর API keys সংগ্রহ
+  ধাপ ৬  : নিজের কম্পিউটারে চালানো (Local test)
+  ধাপ ৭  : GitHub এ code upload
+  ধাপ ৮  : Render এ deploy (আসল hosting)
+  ধাপ ৯  : Deploy এর পরে check করা
+  ধাপ ১০ : Code update করলে কী করবেন
+  ধাপ ১১ : Course, Semester, Faculty, Supervisor যোগ/পরিবর্তন
+  ধাপ ১২ : Custom domain (optional)
+  ধাপ ১৩ : সমস্যা ও সমাধান (Troubleshooting)
+  ধাপ ১৪ : Security checklist
+  পরিশিষ্ট : সব Environment Variable এর তালিকা
+
+
+=====================================================================
+ধাপ ০ : সিস্টেমটা কীভাবে কাজ করে (Overview)
+=====================================================================
+
+ProjectMate এর তিনটা অংশ আছে:
+
+  ১. Supabase  -> এখানে থাকে PostgreSQL Database (সব student, group,
+                  request, notification এর data) এবং Storage
+                  (profile picture গুলো)।
+
+  ২. GitHub    -> এখানে আপনার code রাখা থাকবে।
+
+  ৩. Render    -> GitHub থেকে code নিয়ে Node.js server চালায়।
+                  এই একটা server-ই API এবং website (frontend) দুটোই
+                  serve করে। আলাদা করে frontend host করতে হবে না।
+
+Flow টা এরকম:
+
+  Student এর Browser  --->  Render (Node.js server)  --->  Supabase
+                                                         (Database + Storage)
+
+গুরুত্বপূর্ণ কিছু তথ্য:
+  - Server চালু হওয়ার সময় নিজে থেকেই database table গুলো তৈরি করে
+    (migration) এবং প্রথমবার course/term/faculty data ভরে দেয় (seed)।
+    তাই আপনাকে হাতে SQL চালাতে হবে না (চাইলে চালাতে পারেন)।
+  - Login session গুলো database এ save হয়, তাই server restart হলেও
+    কেউ logout হয়ে যায় না।
+  - সব খরচ শূন্য (free tier) দিয়েও শুরু করা যায়।
+
+
+=====================================================================
+ধাপ ১ : যা যা লাগবে (Prerequisites)
+=====================================================================
+
+[ ] একটা Email address (account খোলার জন্য)
+[ ] GitHub account   -> https://github.com
+[ ] Supabase account -> https://supabase.com  (GitHub দিয়ে sign in করা যায়)
+[ ] Render account   -> https://render.com    (GitHub দিয়ে sign up করলে
+                                               পরে সবচেয়ে সহজ হয়)
+[ ] কম্পিউটারে Node.js version 20 বা তার বেশি
+[ ] কম্পিউটারে Git
+
+---- Node.js install আছে কিনা check করুন ----
+Terminal / PowerShell খুলে লিখুন:
+
+    node -v
+
+যদি v20.x.x বা তার বেশি (যেমন v22, v24) দেখায় তাহলে ঠিক আছে।
+না থাকলে https://nodejs.org থেকে "LTS" version download করে install করুন।
+
+---- Git install আছে কিনা check করুন ----
+
+    git --version
+
+না থাকলে https://git-scm.com থেকে install করুন। Install এর সময় সব
+default option রেখে Next চাপলেই হবে।
+
+Install করার পরে Terminal বন্ধ করে আবার খুলুন, তারপর আবার check করুন।
+
+
+=====================================================================
+ধাপ ২ : Supabase project তৈরি (Database)
+=====================================================================
+
+১. https://supabase.com এ গিয়ে Sign in করুন।
+২. "New project" button এ click করুন।
+৩. নিচের তথ্যগুলো দিন:
+     - Organization : আপনার নিজের (default যেটা আছে)
+     - Project name : projectmate
+     - Database Password : একটা শক্তিশালী password দিন।
+
+       *** খুব গুরুত্বপূর্ণ ***
+       এই password টা কোথাও লিখে রাখুন (password manager বা নোট)।
+       পরে এটা লাগবে। Password এ শুধু ইংরেজি অক্ষর (a-z, A-Z) আর
+       সংখ্যা (0-9) রাখলে পরে ঝামেলা কম হবে। @ # / ? % : এই ধরনের
+       special character এড়িয়ে চলুন (কেন, তা ধাপ ৩ এ বলা আছে)।
+
+     - Region : Bangladesh এর জন্য "Southeast Asia (Singapore)"
+                (ap-southeast-1) সবচেয়ে ভালো, কারণ এটা কাছে, তাই fast।
+৪. "Create new project" চাপুন।
+৫. ১-২ মিনিট অপেক্ষা করুন, project তৈরি হয়ে যাবে।
+
+
+=====================================================================
+ধাপ ৩ : Database connection string নেওয়া
+=====================================================================
+
+এটাই হবে আপনার DATABASE_URL।
+
+১. Supabase project এর একদম উপরের bar এ "Connect" button এ click করুন।
+২. যে dialog খুলবে, উপরের "Framework", "Server", "Direct Connection",
+   "ORM", "MCP" — এগুলো connection method নয়; এগুলো connection setup
+   দেখানোর category। "Direct Connection" tile এ click করে connection
+   string-এর method/type selector থেকে "Session pooler" বেছে নিন।
+   (port হবে 5432। "Direct Connection" tile-এর নাম দেখে সরাসরি
+   Direct connection string copy করবেন না।)
+
+   যদি "Session pooler" selector খুঁজে না পান, Supabase-এর official
+   connection guide দেখুন:
+   https://supabase.com/docs/guides/database/connecting-to-postgres
+   Dashboard-এর Connect dialog-এ method হিসেবে "Session pooler" নির্বাচন
+   করতে হবে; connection string-এর host হবে *.pooler.supabase.com।
+
+   *** কেন Session pooler? ***
+   Supabase-এর Direct connection IPv6 ব্যবহার করে (অথবা IPv4 add-on
+   থাকলে IPv4-ও ব্যবহার করতে পারে)। IPv4-only hosting network থেকে
+   Direct connection কাজ নাও করতে পারে; Session pooler IPv4-এ চলে এবং
+   port 5432 ব্যবহার করে। "Transaction pooler" (port 6543) serverless
+   বা অল্প সময়ের connection-এর জন্য; এই app-এর persistent server-এর
+   জন্য Session pooler ব্যবহার করুন।
+
+৩. String টা দেখতে এরকম হবে:
+
+   postgresql://postgres.abcdefghijkl:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+
+৪. এটা copy করুন এবং [YOUR-PASSWORD] অংশটা (bracket সহ) মুছে আপনার
+   ধাপ ২ এর database password বসান।
+
+   উদাহরণ: password যদি হয় MyPass123 তাহলে:
+   postgresql://postgres.abcdefghijkl:MyPass123@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+
+৫. Password এ special character থাকলে সেগুলো "URL-encode" করতে হবে:
+        @  ->  %40
+        #  ->  %23
+        /  ->  %2F
+        ?  ->  %3F
+        :  ->  %3A
+        %  ->  %25
+   যেমন password  Ab@12#  হলে লিখবেন  Ab%4012%23
+   (এই ঝামেলা এড়াতেই শুধু অক্ষর+সংখ্যা দিয়ে password বানানোর পরামর্শ।)
+
+৬. এই সম্পূর্ণ string টা একটা নোটে সেভ করে রাখুন — এটাই DATABASE_URL।
+
+Password ভুলে গেলে: Project Settings -> Database -> "Reset database
+password" থেকে নতুন password দিতে পারবেন।
+
+---- Database table নিয়ে চিন্তা করবেন না ----
+Server প্রথমবার চালু হলে নিজেই সব table বানাবে এবং seed data ভরবে।
+চাইলে হাতেও করতে পারেন (optional):
+   Supabase -> SQL Editor -> New query ->
+   supabase/migrations/001_initial_schema.sql ফাইলের সব লেখা paste
+   করে "Run" চাপুন, তারপর একইভাবে supabase/seed.sql চালান।
+   দুইবার চালালেও কোনো সমস্যা নেই।
+
+Migration টা প্রতিটি table এ Row Level Security (RLS) চালু করে দেয়।
+এর মানে Supabase এর public API দিয়ে কেউ আপনার data পড়তে/লিখতে
+পারবে না — শুধু আপনার Node.js server পারবে। এটা ইচ্ছাকৃত, এটা বন্ধ
+করবেন না।
+
+
+=====================================================================
+ধাপ ৪ : Profile picture এর জন্য Storage bucket তৈরি
+=====================================================================
+
+১. Supabase এর বাম দিকের menu থেকে "Storage" এ যান।
+২. "New bucket" চাপুন।
+৩. Bucket name:  profile-pictures
+   (ঠিক এই নামটাই দিন, সব ছোট হাতের অক্ষরে, মাঝে hyphen)
+৪. "Public bucket" option টা ON করুন।
+   (তাহলে profile ছবি সাধারণ URL দিয়ে দেখানো যাবে)
+৫. Optional কিন্তু ভালো (bucket settings এ):
+     - File size limit : 2 MB
+     - Allowed MIME types : image/jpeg, image/png, image/webp
+৬. "Save" / "Create bucket" চাপুন।
+
+*** Policy যোগ করবেন না ***
+এই bucket এ কোনো INSERT / UPDATE / DELETE policy যোগ করবেন না।
+শুধু আমাদের server ছবি upload করে (service_role key দিয়ে, যেটা policy
+bypass করে)। Policy না থাকলে বাইরের কেউ upload/delete করতে পারবে না।
+Server নিজেও প্রতিটি ছবি check করে: সর্বোচ্চ 2 MB এবং ফাইলটা আসলেই
+JPG / PNG / WebP কিনা।
+
+
+=====================================================================
+ধাপ ৫ : Supabase এর API keys সংগ্রহ
+=====================================================================
+
+দুইটা জিনিস লাগবে:
+
+(ক) SUPABASE_URL
+    Project Settings (বাম নিচে gear icon) -> "Data API" (বা "API")
+    -> "Project URL"
+    দেখতে এরকম:  https://abcdefghijkl.supabase.co
+
+(খ) SUPABASE_SERVICE_ROLE_KEY
+    Project Settings -> "API Keys" -> "service_role" (secret) key
+    "Reveal" চেপে copy করুন। (নতুন dashboard এ "Secret key" ও
+    ব্যবহার করতে পারেন।)
+
+    *** সাবধান ***
+    service_role key সব security bypass করে। এটা:
+      - কখনো GitHub এ commit করবেন না
+      - কখনো frontend code (public/ folder) এ রাখবেন না
+      - কাউকে message/screenshot এ পাঠাবেন না
+    শুধু দুই জায়গায় থাকবে: আপনার local .env ফাইলে এবং Render এর
+    Environment settings এ।
+    ভুলে কোথাও লিক হলে সাথে সাথে Supabase থেকে key টা roll / regenerate
+    করুন।
+
+এখন আপনার নোটে এই ৪টা জিনিস থাকা উচিত:
+   DATABASE_URL              = postgresql://postgres.xxx:password@...:5432/postgres
+   SUPABASE_URL              = https://xxxx.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY = eyJhbGciOi... (অনেক লম্বা)
+   SUPABASE_STORAGE_BUCKET   = profile-pictures
+
+
+=====================================================================
+ধাপ ৬ : নিজের কম্পিউটারে চালানো (Local test)
+=====================================================================
+
+Host করার আগে নিজের কম্পিউটারে চালিয়ে দেখে নেওয়া ভালো — সব ঠিক
+আছে কিনা নিশ্চিত হওয়া যায়।
+
+---- ৬.১ Project folder এ Terminal খুলুন ----
+VS Code এ project খুলে  Terminal -> New Terminal  চাপুন।
+অথবা folder এ গিয়ে address bar এ  powershell  লিখে Enter দিন।
+
+---- ৬.২ Dependencies install ----
+
+    npm install
+
+(node_modules folder তৈরি হবে। ইন্টারনেট লাগবে, ১-২ মিনিট লাগতে পারে।)
+
+---- ৬.৩ .env ফাইল তৈরি ----
+.env.example ফাইলটা copy করে .env নামে নতুন ফাইল বানান।
+
+  Windows PowerShell এ:
+    Copy-Item .env.example .env
+
+  Mac / Linux / Git Bash এ:
+    cp .env.example .env
+
+---- ৬.৪ Session secret তৈরি ----
+এই command দিন, একটা লম্বা random string পাবেন:
+
+    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+
+Output টা copy করুন।
+
+---- ৬.৫ .env ফাইল পূরণ ----
+.env ফাইলটা খুলে নিচের লাইনগুলো পূরণ করুন (= এর পরে কোনো space বা
+quote দেবেন না):
+
+    PORT=3000
+    NODE_ENV=development
+    DATABASE_URL=postgresql://postgres.xxx:YourPassword@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+    DATABASE_SSL=true
+    DATABASE_POOL_MAX=5
+    SESSION_SECRET=ধাপ_৬.৪_এর_random_string
+    SUPABASE_URL=https://xxxx.supabase.co
+    SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
+    SUPABASE_STORAGE_BUCKET=profile-pictures
+
+বাকিগুলো যেমন আছে তেমন রাখুন। ফাইল Save করুন।
+
+নোট: Local এ SUPABASE_URL আর SUPABASE_SERVICE_ROLE_KEY না দিলেও app
+চলবে, শুধু profile picture upload কাজ করবে না।
+
+---- ৬.৬ Server চালু ----
+
+    npm start
+
+অথবা development এর সময় (ফাইল বদলালে নিজে থেকে restart হয়):
+
+    npm run dev
+
+সব ঠিক থাকলে terminal এ এরকম দেখাবে:
+
+    [migrate] applied 001_initial_schema.sql
+    [migrate] seed data applied
+    ProjectMate is running on http://localhost:3000 (development)
+
+---- ৬.৭ Browser এ test ----
+Browser এ যান:  http://localhost:3000
+
+  [ ] Register করুন (Student ID + password)
+  [ ] Profile complete করুন (নাম, department, batch)
+  [ ] Profile picture upload করে দেখুন
+  [ ] একটা group create করুন
+  [ ] Course dropdown এ course দেখা যাচ্ছে কিনা দেখুন
+
+সব কাজ করলে local setup সফল। Terminal এ Ctrl + C চেপে server বন্ধ করুন।
+
+---- ৬.৮ (Optional) Automated test চালানো ----
+
+    npm test
+
+এটা নিজের একটা temporary PostgreSQL চালিয়ে সব test করে, আপনার
+Supabase database এ হাত দেয় না। সব test pass করলে code ঠিক আছে।
+
+
+=====================================================================
+ধাপ ৭ : GitHub এ code upload
+=====================================================================
+
+---- ৭.১ GitHub এ নতুন repository তৈরি ----
+১. https://github.com এ login করুন।
+২. উপরে ডান দিকে "+" -> "New repository"।
+৩. Repository name:  projectmate
+৪. Public অথবা Private বেছে নিন।
+   (Footer এর "Star this project on GitHub" link সবার জন্য কাজ করাতে
+   চাইলে Public দিন।)
+৫. "Add a README file", ".gitignore", "license" — এগুলো কোনোটাই
+   টিক দেবেন না (project এ এগুলো আগে থেকেই আছে)।
+৬. "Create repository" চাপুন।
+
+---- ৭.২ Git এ নিজের পরিচয় সেট (প্রথমবার শুধু) ----
+
+    git config --global user.name "Your Name"
+    git config --global user.email "your-github-email@example.com"
+
+---- ৭.৩ Code push ----
+Project folder এ terminal খুলে একটা একটা করে command দিন:
+
+    git init
+    git add .
+    git status
+
+*** git status এর output অবশ্যই check করুন ***
+লিস্টে  .env  বা  node_modules  দেখা গেলে থামুন! এগুলো upload হওয়া
+যাবে না। (.gitignore ফাইল এগুলো আটকানোর কথা — .gitignore ফাইলটা
+project এ আছে কিনা দেখুন।)
+.env.example দেখা যাওয়া ঠিক আছে — ওতে কোনো আসল secret নেই।
+
+সব ঠিক থাকলে:
+
+    git commit -m "Initial commit: ProjectMate"
+    git branch -M main
+    git remote add origin https://github.com/<your-username>/projectmate.git
+    git push -u origin main
+
+(<your-username> এর জায়গায় আপনার GitHub username দিন।)
+
+প্রথমবার push করলে GitHub login চাইতে পারে — browser এ একটা window
+আসবে, সেখানে "Authorize" করুন।
+
+Push শেষে GitHub এ repository page refresh করুন — সব ফাইল দেখা যাবে
+(কিন্তু .env আর node_modules থাকবে না)।
+
+*** ভুলে .env push হয়ে গেলে ***
+শুধু ফাইল delete করলে হবে না (git history তে থেকে যায়)। সাথে সাথে:
+  - Supabase এ database password reset করুন
+  - service_role key roll করুন
+  - নতুন SESSION_SECRET বানান
+তারপর নতুন value গুলো .env এবং Render এ বসান।
+
+
+=====================================================================
+ধাপ ৮ : Render এ deploy (আসল hosting)
+=====================================================================
+
+---- ৮.১ Account ----
+https://render.com এ "Get Started" -> "GitHub" দিয়ে sign up করুন।
+
+---- ৮.২ Web Service তৈরি ----
+১. Dashboard এ "New +" -> "Web Service"।
+২. "Build and deploy from a Git repository" (বা "Git Provider") বেছে নিন।
+৩. GitHub connect করতে বললে করুন, এবং projectmate repository তে access
+   দিন ("Only select repositories" -> projectmate, অথবা All repositories)।
+৪. List থেকে projectmate repository select করে "Connect" চাপুন।
+
+---- ৮.৩ Settings পূরণ ----
+
+   Name            : projectmate
+                     (এতে URL হবে https://projectmate.onrender.com;
+                     নাম আগে কেউ নিয়ে থাকলে শেষে কিছু যোগ হবে)
+   Region          : Singapore (Supabase এর region এর কাছাকাছি)
+   Branch          : main
+   Root Directory  : (খালি রাখুন)
+   Runtime / Language : Node
+   Build Command   : npm ci --omit=dev
+   Start Command   : npm start
+   Instance Type   : Free (শুরু করার জন্য)
+                     -> পরে চাইলে Starter (paid) নিতে পারেন।
+
+   Free instance সম্পর্কে জানুন:
+   ১৫ মিনিট কেউ ব্যবহার না করলে server "ঘুমিয়ে" যায়। পরের visitor
+   আসলে জাগতে ৩০-৬০ সেকেন্ড লাগে। ছাত্রদের জন্য launch করার সময়
+   paid instance নিলে এই সমস্যা থাকে না।
+
+---- ৮.৪ Environment Variables যোগ ----
+একই page এ নিচে "Environment Variables" section আছে (অথবা service তৈরির
+পরে বাম menu এর "Environment" tab)। "Add Environment Variable" চেপে
+একটা একটা করে যোগ করুন:
+
+   Key                          Value
+   ---------------------------  ------------------------------------------
+   NODE_ENV                     production
+   DATABASE_URL                 (ধাপ ৩ এর Session pooler string)
+   DATABASE_SSL                 true
+   SESSION_SECRET               (নতুন একটা random string, ধাপ ৬.৪ এর
+                                 command দিয়ে আবার বানান — local এর টা
+                                 ব্যবহার না করাই ভালো)
+   SUPABASE_URL                 https://xxxx.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY    (ধাপ ৫ এর service_role key)
+   SUPABASE_STORAGE_BUCKET      profile-pictures
+   GITHUB_REPO_URL              https://github.com/<your-username>/projectmate
+                                (optional — না দিলে footer link লুকানো থাকবে)
+
+   *** PORT যোগ করবেন না *** — Render নিজেই এটা দেয়।
+
+   Value copy-paste করার সময় শুরু বা শেষে extra space যেন না থাকে।
+
+   Optional (না দিলে default ব্যবহার হবে):
+   REPORT_THRESHOLD=3          -> কয়টা report এ group auto-archive হবে
+   INVITATION_EXPIRY_HOURS=48  -> invitation কত ঘণ্টা valid থাকবে
+   DATABASE_POOL_MAX=5         -> database connection সংখ্যা
+   MAX_UPLOAD_MB=2             -> profile ছবির সর্বোচ্চ size
+   SESSION_MAX_AGE_DAYS=7      -> login কতদিন থাকবে
+
+---- ৮.৫ Deploy ----
+"Create Web Service" (বা "Deploy Web Service") চাপুন।
+
+এখন "Logs" এ দেখবেন:
+   ==> Running build command 'npm ci --omit=dev'...
+   ==> Build successful
+   ==> Running 'npm start'
+   [migrate] ...
+   ProjectMate is running on http://localhost:10000 (production)
+   ==> Your service is live
+
+("localhost:10000" লেখা দেখে চিন্তা করবেন না — এটা Render এর ভিতরের
+port। আপনার আসল link হলো page এর উপরে দেখানো .onrender.com URL।)
+
+প্রথম deploy এ ৩-৫ মিনিট লাগতে পারে।
+
+---- ৮.৬ Health Check (recommended) ----
+Service -> Settings -> "Health Check Path" এ লিখুন:
+
+    /api/health
+
+Save করুন। এতে Render বুঝতে পারবে server সুস্থ আছে কিনা, এবং নতুন
+deploy ভাঙা হলে পুরনো version চালু রাখবে।
+
+
+=====================================================================
+ধাপ ৯ : Deploy এর পরে check করা
+=====================================================================
+
+আপনার URL (যেমন https://projectmate.onrender.com) খুলুন এবং check করুন:
+
+  [ ] https://your-app.onrender.com/api/health  খুললে
+      {"status":"ok"} দেখাচ্ছে (মানে server + database দুটোই ঠিক আছে)
+  [ ] Login page আসছে
+  [ ] নতুন account register করা যাচ্ছে
+  [ ] Login করার পরে logout হয়ে যাচ্ছে না
+      (হলে ধাপ ১৩ দেখুন — সাধারণত NODE_ENV বা https এর সমস্যা)
+  [ ] Profile picture upload হচ্ছে
+  [ ] Course এবং Semester dropdown এ data আছে
+  [ ] Group create করা যাচ্ছে
+  [ ] অন্য একটা account থেকে join request পাঠানো যাচ্ছে এবং
+      notification আসছে
+  [ ] মোবাইল থেকে খুলে দেখুন — layout ঠিক আছে কিনা
+
+সব ঠিক থাকলে অভিনন্দন! আপনার সিস্টেম এখন live।
+Link টা students দের সাথে share করতে পারেন।
+
+---- Launch এর আগে অবশ্যই ----
+supabase/seed.sql এ যে faculty এবং supervisor এর নাম আছে সেগুলো
+কাল্পনিক (placeholder)। Course code এবং group size ও উদাহরণ মাত্র।
+Launch এর আগে ধাপ ১১ অনুযায়ী আপনার department এর আসল তালিকা বসান।
+
+---- Footer ছবি (optional) ----
+Footer এ ছবি দেখাতে চাইলে এই দুইটা ফাইল যোগ করুন:
+   public/assets/ashique-iqbal.jpg
+   public/assets/ali-arman-jayed.jpg
+না দিলে ছবির জায়গায় নামের আদ্যক্ষর (initials) দেখাবে। যোগ করার পরে
+ধাপ ১০ অনুযায়ী push করুন।
+
+
+=====================================================================
+ধাপ ১০ : Code update করলে কী করবেন
+=====================================================================
+
+Render এ "Auto-Deploy" default ভাবে চালু থাকে। তাই code বদলানোর পরে
+শুধু GitHub এ push করলেই Render নিজে থেকে নতুন version deploy করবে:
+
+    git add .
+    git commit -m "কী পরিবর্তন করলেন তা লিখুন"
+    git push
+
+২-৪ মিনিট পরে Render এর "Events" / "Logs" এ নতুন deploy দেখা যাবে।
+
+Database এ নতুন table/column লাগলে:
+  supabase/migrations/ folder এ নতুন একটা ফাইল যোগ করুন, নাম এমনভাবে
+  দিন যেন ক্রমানুসারে পরে আসে (যেমন 002_add_something.sql)।
+  Server চালু হওয়ার সময় নিজেই নতুন migration চালাবে।
+  পুরনো migration ফাইল (001_...) কখনো edit করবেন না — ওটা আগেই
+  চলে গেছে, আর চলবে না।
+
+Manual deploy: Render -> আপনার service -> "Manual Deploy" ->
+"Deploy latest commit"।
+
+Environment variable বদলালে: Render -> Environment -> value বদলে
+"Save Changes" — Render নিজে থেকে restart করবে।
+
+
+=====================================================================
+ধাপ ১১ : Course, Semester, Faculty, Supervisor যোগ/পরিবর্তন
+=====================================================================
+
+এগুলোর জন্য কোনো admin page নেই — সরাসরি Supabase এ edit করবেন।
+Frontend এ কিছু বদলাতে হবে না; website নিজে থেকেই নতুন data দেখাবে।
+
+Supabase -> বাম menu -> "Table Editor":
+
+  নতুন Course যোগ:
+    courses table -> "Insert row"
+      course_code         : যেমন CSE 3411
+      course_name         : course এর নাম
+      maximum_group_size  : সর্বোচ্চ কতজন এক group এ (যেমন 5)
+      is_fydp             : FYDP course হলে true, না হলে false
+      active_status       : true
+
+  নতুন Semester শুরু:
+    academic_terms table -> "Insert row"
+      term_name     : যেমন Summer 2027
+      start_date    : semester শুরুর তারিখ
+      active_status : true
+    পুরনো semester এর active_status false করে দিন।
+    Dashboard নিজে থেকে সবচেয়ে সাম্প্রতিক (শুরু হয়ে যাওয়া) active
+    semester টা select করে রাখে।
+
+  Faculty যোগ:     faculties table এ insert
+  Supervisor যোগ:  supervisors table এ insert (চাইলে faculty_id দিয়ে
+                   কোন faculty এর সাথে যুক্ত তা লিখতে পারেন)
+
+  কোনো কিছু বাদ দিতে চাইলে:
+    row DELETE করবেন না! শুধু active_status = false করে দিন।
+    এতে পুরনো group গুলোর ইতিহাস ঠিক থাকবে।
+
+
+=====================================================================
+ধাপ ১২ : Custom domain (optional)
+=====================================================================
+
+.onrender.com এর বদলে নিজের domain (যেমন projectmate.example.edu)
+ব্যবহার করতে চাইলে:
+
+১. Render -> service -> Settings -> "Custom Domains" ->
+   "Add Custom Domain" -> আপনার domain লিখুন।
+২. Render একটা CNAME record দেখাবে (projectmate.onrender.com এর দিকে)।
+৩. আপনার domain provider এর (Namecheap, Cloudflare, university IT, ইত্যাদি)
+   DNS settings এ গিয়ে ঐ CNAME record যোগ করুন।
+৪. কিছুক্ষণ (কয়েক মিনিট থেকে কয়েক ঘণ্টা) অপেক্ষা করুন। Verify হলে
+   Render নিজেই free HTTPS certificate দিয়ে দেবে।
+
+
+=====================================================================
+ধাপ ১৩ : সমস্যা ও সমাধান (Troubleshooting)
+=====================================================================
+
+সব সমস্যার প্রথম ধাপ: Render -> আপনার service -> "Logs" দেখুন।
+Local এ হলে terminal এর error message পড়ুন।
+
+-------------------------------------------------------------------
+সমস্যা: "ProjectMate cannot start because of missing configuration"
+সমাধান: Message এর নিচে লেখা থাকবে কোন variable নেই। সেটা Render ->
+        Environment এ যোগ করুন। SESSION_SECRET কমপক্ষে ৩২ অক্ষরের
+        হতে হবে।
+-------------------------------------------------------------------
+সমস্যা: ENOTFOUND / ENETUNREACH / connection timeout
+সমাধান: আপনি সম্ভবত Direct connection (db.xxxx.supabase.co) ব্যবহার
+        করছেন। DATABASE_URL বদলে "Session pooler" string দিন (ধাপ ৩)।
+        Connect dialog-এ "Direct Connection" tile খুলে method/type selector
+        থেকে "Session pooler" নিতে হবে; tile-এর নামটি নিজে connection mode
+        নয়।
+        আরও check করুন Supabase project "Paused" কিনা (free project
+        দীর্ঘদিন অব্যবহৃত থাকলে pause হয়ে যায় — Dashboard থেকে
+        "Restore" করুন)।
+-------------------------------------------------------------------
+সমস্যা: password authentication failed
+সমাধান: Password ভুল, অথবা special character URL-encode করা হয়নি।
+        [YOUR-PASSWORD] এর bracket মুছেছেন কিনা দেখুন। দরকার হলে
+        Supabase এ password reset করে শুধু অক্ষর+সংখ্যা দিয়ে নতুন
+        password দিন।
+-------------------------------------------------------------------
+সমস্যা: self-signed certificate in certificate chain
+        অথবা: no pg_hba.conf entry ... no encryption
+সমাধান: DATABASE_SSL=true সেট করুন।
+-------------------------------------------------------------------
+সমস্যা: Max client connections reached / too many connections
+সমাধান: DATABASE_POOL_MAX কমিয়ে 3 করুন। বিশেষ করে local আর Render
+        একসাথে একই database এ চললে এটা হয়।
+-------------------------------------------------------------------
+সমস্যা: Render এ login করার সাথে সাথে আবার logout হয়ে যায়
+সমাধান: NODE_ENV=production আছে কিনা দেখুন, এবং site টা https://
+        দিয়ে খুলছেন কিনা (http:// দিয়ে নয়)। Secure cookie শুধু
+        HTTPS এ কাজ করে।
+-------------------------------------------------------------------
+সমস্যা: "Profile picture uploads are not configured"
+সমাধান: SUPABASE_URL এবং SUPABASE_SERVICE_ROLE_KEY সেট করুন।
+-------------------------------------------------------------------
+সমস্যা: ছবি upload এ storage error
+সমাধান: Bucket এর নাম আর SUPABASE_STORAGE_BUCKET হুবহু এক কিনা
+        দেখুন, এবং bucket টা "Public" কিনা।
+-------------------------------------------------------------------
+সমস্যা: অনেকক্ষণ পরে প্রথমবার site খুলতে অনেক সময় লাগে
+সমাধান: Render free instance ঘুমিয়ে ছিল। এটা স্বাভাবিক। স্থায়ী সমাধান:
+        paid instance (Starter)।
+-------------------------------------------------------------------
+সমস্যা: Course dropdown খালি
+সমাধান: Seed data নেই। Local থেকে  npm run db:seed  চালান, অথবা
+        Supabase SQL Editor এ supabase/seed.sql paste করে Run করুন।
+        courses table এ active_status = true আছে কিনা দেখুন।
+-------------------------------------------------------------------
+সমস্যা: Build failed — "npm ci" error
+সমাধান: package-lock.json ফাইলটা GitHub এ push হয়েছে কিনা দেখুন।
+        না থাকলে local এ  npm install  চালিয়ে আবার commit + push করুন।
+-------------------------------------------------------------------
+সমস্যা: Local এ "node is not recognized" / "npm is not recognized"
+সমাধান: Node.js install করুন (ধাপ ১), তারপর terminal বন্ধ করে আবার
+        খুলুন।
+-------------------------------------------------------------------
+সমস্যা: Local এ "EADDRINUSE: address already in use :::3000"
+সমাধান: আরেকটা server আগে থেকেই 3000 port এ চলছে। সেটা বন্ধ করুন
+        (সেই terminal এ Ctrl + C), অথবা .env এ PORT=3001 দিন।
+-------------------------------------------------------------------
+সমস্যা: Footer এ ছবির বদলে initials দেখায়
+সমাধান: ধাপ ৯ এর "Footer ছবি" অংশ দেখুন।
+-------------------------------------------------------------------
+
+
+=====================================================================
+ধাপ ১৪ : Security checklist
+=====================================================================
+
+Launch এর আগে প্রতিটি টিক দিন:
+
+  [ ] .env ফাইল GitHub এ নেই
+  [ ] service_role key কোথাও public জায়গায় নেই (frontend, screenshot,
+      chat, GitHub)
+  [ ] Render এ NODE_ENV=production
+  [ ] SESSION_SECRET লম্বা এবং random (৩২+ অক্ষর), local এর থেকে আলাদা
+  [ ] Supabase এর সব table এ RLS চালু আছে (migration নিজেই করে —
+      বন্ধ করবেন না)
+  [ ] profile-pictures bucket এ কোনো write policy যোগ করা হয়নি
+  [ ] Database password শক্তিশালী এবং নিরাপদে সংরক্ষিত
+  [ ] seed.sql এর কাল্পনিক faculty/supervisor নাম আসল তালিকা দিয়ে
+      বদলানো হয়েছে
+
+জেনে রাখুন (সিস্টেমের সীমাবদ্ধতা):
+  - Student ID verify করা হয় না। যে কেউ যেকোনো অব্যবহৃত Student ID দিয়ে
+    register করতে পারে। ভুল করে কেউ group এ যুক্ত হলে সে নিজেই
+    leave করতে পারে।
+  - কোনো admin dashboard নেই। Data পরিবর্তন Supabase থেকে করতে হয়।
+  - Notification শুধু app এর ভিতরে — email/SMS যায় না।
+
+
+=====================================================================
+পরিশিষ্ট : সব Environment Variable এর তালিকা
+=====================================================================
+
+Variable                    দরকার?           Default            কাজ
+--------------------------  ---------------  -----------------  ------------------------------
+PORT                        না               3000               Server port (Render নিজে দেয়)
+NODE_ENV                    production এ হ্যাঁ development        production = secure cookie +
+                                                                কঠোর config check
+DATABASE_URL                হ্যাঁ             —                  Supabase Session pooler string
+DATABASE_SSL                না               production এ true  Database connection encrypt
+DATABASE_POOL_MAX           না               5                  সর্বোচ্চ DB connection
+SESSION_SECRET              production এ হ্যাঁ dev-only value     Login cookie sign করে (৩২+)
+SESSION_MAX_AGE_DAYS        না               7                  Login কতদিন থাকবে
+SUPABASE_URL                production এ হ্যাঁ —                  Supabase project URL
+SUPABASE_SERVICE_ROLE_KEY   production এ হ্যাঁ —                  ছবি upload এর secret key
+SUPABASE_STORAGE_BUCKET     না               profile-pictures   ছবির bucket এর নাম
+MAX_UPLOAD_MB               না               2                  ছবির সর্বোচ্চ size (MB)
+GITHUB_REPO_URL             না               —                  Footer এ GitHub link
+REPORT_THRESHOLD            না               3                  কয়টা report এ auto-archive
+INVITATION_EXPIRY_HOURS     না               48                 Invitation কত ঘণ্টা valid
+
+
+---------------------------------------------------------------------
+দরকারি Command এক নজরে
+---------------------------------------------------------------------
+  npm install          -> dependencies install
+  npm start            -> server চালু
+  npm run dev          -> development mode (auto restart)
+  npm run db:migrate   -> শুধু database migration চালায়
+  npm run db:seed      -> migration + seed data (বারবার চালানো নিরাপদ)
+  npm test             -> সব automated test চালায়
+
+আরও বিস্তারিত technical তথ্যের জন্য README.md দেখুন।
+
+=====================================================================
+Idea by Md. Ashique Iqbal  ·  Developer Md. Ali Arman Jayed
+=====================================================================

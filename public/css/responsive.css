@@ -1,0 +1,223 @@
+/* =====================================================================
+   ProjectMate — responsive layout
+   Mobile-first behaviour for phones, tablets, laptops and desktops.
+   ===================================================================== */
+
+/* Laptops and small desktops: icon-only nav labels would be cramped, keep text but tighten. */
+@media (max-width: 1100px) {
+  .nav a {
+    padding: 0 11px;
+  }
+}
+
+/* Tablets */
+@media (max-width: 960px) {
+  .two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones and small tablets: switch to the iOS-style bottom tab bar. */
+@media (max-width: 880px) {
+  .container {
+    padding-inline: 14px;
+  }
+
+  .app-header {
+    padding-top: 8px;
+  }
+
+  .app-header__bar {
+    height: 56px;
+    padding: 0 8px 0 14px;
+    border-radius: 22px;
+  }
+
+  .app-header .nav,
+  .app-header .header-actions .avatar-link,
+  .app-header .header-actions .btn-label {
+    display: none;
+  }
+
+  .header-actions {
+    margin-left: auto;
+  }
+
+  .header-actions .btn-create {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .tab-bar {
+    display: grid;
+  }
+
+  body.has-tabbar .page {
+    padding-bottom: calc(var(--tabbar-h) + 40px + var(--safe-bottom));
+  }
+
+  body.has-tabbar .app-footer {
+    padding-bottom: calc(var(--tabbar-h) + 28px + var(--safe-bottom));
+  }
+
+  body.has-tabbar .toast-region {
+    bottom: calc(var(--tabbar-h) + 22px + var(--safe-bottom));
+  }
+
+  .page {
+    padding-top: 12px;
+  }
+
+  .page-head {
+    margin: 8px 0 16px;
+  }
+
+  .hero {
+    padding: 20px;
+    border-radius: var(--radius-lg);
+  }
+
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filters .filters__action {
+    grid-column: 1 / -1;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .toast-region {
+    left: 16px;
+    right: 16px;
+    align-items: stretch;
+  }
+
+  .toast {
+    max-width: none;
+  }
+}
+
+/* Phones */
+@media (max-width: 600px) {
+  body {
+    font-size: 15px;
+  }
+
+  .grid-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .choice__body {
+    flex-direction: row;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .choice__desc {
+    flex-basis: 100%;
+  }
+
+  .member-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .member-row .member-row__name {
+    grid-column: 1 / 2;
+  }
+
+  .member-row .member-row__id {
+    grid-column: 1 / 2;
+    grid-row: 2;
+  }
+
+  .member-row .btn-icon {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .list-item {
+    flex-wrap: wrap;
+  }
+
+  .list-item__actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .list-item__actions .btn {
+    flex: 1;
+  }
+
+  .meta-row {
+    grid-template-columns: 18px 84px minmax(0, 1fr);
+  }
+
+  .modal {
+    width: calc(100vw - 16px);
+    margin-bottom: max(8px, var(--safe-bottom));
+  }
+
+  .modal__foot {
+    flex-direction: column-reverse;
+  }
+
+  .modal__foot .btn {
+    width: 100%;
+  }
+
+  .app-footer__inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .auth-card {
+    padding: 26px 20px;
+  }
+
+  .avatar-picker {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .avatar-picker__actions {
+    justify-content: center;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 360px) {
+  .tab-bar a {
+    font-size: 0.62rem;
+  }
+
+  .group-card__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Large screens: slightly more breathing room */
+@media (min-width: 1280px) {
+  .grid-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
