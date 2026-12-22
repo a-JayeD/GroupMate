@@ -34,7 +34,7 @@ const PROTECTED_PAGES = new Set([
   '/profile',
   '/complete-profile',
 ]);
-const GUEST_PAGES = new Set(['/login', '/register']);
+const GUEST_PAGES = new Set(['/login', '/register', '/forgot-password']);
 
 function createApp({ storage = null, mailer = createConsoleMailer() } = {}) {
   const app = express();

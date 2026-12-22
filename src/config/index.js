@@ -59,7 +59,7 @@ const config = {
   storageBucket: env.SUPABASE_STORAGE_BUCKET || 'profile-pictures',
   maxUploadBytes: toInt(env.MAX_UPLOAD_MB, 2) * 1024 * 1024,
 
-  // Email (verification codes)
+  // Email (sign-up and password reset codes)
   brevoApiKey: env.BREVO_API_KEY || '',
   emailFrom: env.EMAIL_FROM || '',
   emailFromName: env.EMAIL_FROM_NAME || 'ProjectMate',
@@ -88,8 +88,6 @@ function validateConfig() {
     if (!config.sessionSecret) problems.push('SESSION_SECRET is required in production.');
     else if (config.sessionSecret.length < 32) problems.push('SESSION_SECRET must be at least 32 characters long.');
     if (!config.supabaseUrl) problems.push('SUPABASE_URL is required in production (needed for profile pictures).');
-    if (!config.brevoApiKey) problems.push('BREVO_API_KEY is required in production (needed to email verification codes).');
-    if (!config.emailFrom) problems.push('EMAIL_FROM is required in production (a sender address verified in Brevo).');
     if (!config.supabaseServiceRoleKey) problems.push('SUPABASE_SERVICE_ROLE_KEY is required in production.');
   } else if (!env.SESSION_SECRET) {
     console.warn('[config] SESSION_SECRET is not set. Using an insecure development secret.');

@@ -18,7 +18,7 @@ const { createApp } = require('./src/app');
 const { runMigrations, runSeed } = require('./src/db/migrate');
 const { query, closePool } = require('./src/db/pool');
 const { createSupabaseStorage } = require('./src/services/storage');
-const { createBrevoMailer } = require('./src/services/mailer');
+const { createBrevoMailer, createConsoleMailer } = require('./src/services/mailer');
 const { startExpiryJob, stopExpiryJob } = require('./src/services/requests');
 
 async function main() {
@@ -31,9 +31,15 @@ async function main() {
   const storage = createSupabaseStorage(config);
   if (!storage) console.warn('[storage] Supabase Storage is not configured — profile picture uploads are disabled.');
 
-  // Always configured in production (see validateConfig).
-  const mailer = createBrevoMailer(config) || undefined;
-  if (!mailer) console.warn('[mailer] Email is not configured — verification codes will be printed here instead of emailed.');
+  // Without email settings, development prints codes here; production refuses to create them.
+  const mailer = createBrevoMailer(config) || (config.isProduction ? null : createConsoleMailer());
+  if (!config.brevoApiKey || !config.emailFrom) {
+    console.warn(
+      config.isProduction
+        ? '[mailer] BREVO_API_KEY or EMAIL_FROM is missing — sign-up and password reset are disabled.'
+        : '[mailer] Email is not configured — codes will be printed here instead of emailed.'
+    );
+  }
 
   const app = createApp({ storage, mailer });
   const server = app.listen(config.port, () => {

@@ -1,7 +1,8 @@
 /**
- * /api/auth — email-verified sign-up, login, logout, current user.
+ * /api/auth — email-verified sign-up, login, password reset, logout, current user.
  */
 const express = require('express');
+const passwordReset = require('../services/passwordReset');
 const signup = require('../services/signup');
 const students = require('../services/students');
 const notifications = require('../services/notifications');
@@ -45,6 +46,23 @@ function createAuthRouter({ mailer }) {
     const { user, linkedGroups } = await signup.complete(req.session.signupId, req.body || {});
     await startSession(req, { userId: user.id });
     res.status(201).json({ user: students.toPublicUser(user), linkedGroups });
+  });
+
+  // Forgotten password: email -> code + new password.
+  router.get('/password/forgot', async (req, res) => {
+    res.json(await passwordReset.getStatus(req.session.resetId));
+  });
+
+  router.post('/password/forgot', sendCodeLimiter, async (req, res) => {
+    const { resetId, ...result } = await passwordReset.request(req.body || {}, mailer);
+    await startSession(req, { resetId });
+    res.json(result);
+  });
+
+  router.post('/password/reset', async (req, res) => {
+    const user = await passwordReset.reset(req.session.resetId, req.body || {});
+    await startSession(req, { userId: user.id });
+    res.json({ user: students.toPublicUser(user) });
   });
 
   router.post('/login', loginLimiter, async (req, res) => {

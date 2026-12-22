@@ -16,77 +16,24 @@ const { config } = require('../config');
 const { query, withTransaction } = require('../db/pool');
 const { HttpError, badRequest, conflict, forbidden } = require('../utils/httpError');
 const v = require('../utils/validation');
+const codes = require('./emailCodes');
 const students = require('./students');
 const { linkMembershipsToAccount, UNIQUE_VIOLATION } = require('./membership');
 
-const CODE_MINUTES = 10;
-const MAX_CODE_ATTEMPTS = 5;
-const RESEND_SECONDS = 60;
-const MAX_CODES_PER_HOUR = 5; // per email address
-const SIGNUP_HOURS = 24;
-
-const tooMany = (message, code) => new HttpError(429, message, code);
 const signupExpired = () => new HttpError(410, 'This sign-up has expired. Please start again with your email.', 'SIGNUP_EXPIRED');
 const emailTaken = () => conflict('An account with this email already exists. Try logging in instead.', 'EMAIL_TAKEN');
 const studentIdTaken = () => conflict('This Student ID already belongs to another account.', 'STUDENT_ID_TAKEN');
 
-function newCode() {
-  return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
-}
-
-/** Keyed with the server secret, so a leaked table does not reveal six-digit codes. */
-function hashCode(signupId, code) {
-  return crypto.createHmac('sha256', config.sessionSecret).update(`${signupId}:${code}`).digest('hex');
-}
-
-function sameHash(a, b) {
-  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
-}
-
-/** Serialise code requests per address, then enforce the cooldown and hourly limit. */
-async function assertCanSendCode(client, email) {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`signup:${email}`]);
-  const { rows } = await client.query(
-    `SELECT COALESCE(sum(codes_sent), 0)::int AS sent,
-            ceil(${RESEND_SECONDS} - extract(epoch FROM now() - max(last_sent_at)))::int AS wait
-       FROM pending_signups
-      WHERE email = $1 AND last_sent_at > now() - interval '1 hour'`,
-    [email]
-  );
-  const { sent, wait } = rows[0];
-  if (wait > 0) throw tooMany(`Please wait ${wait} second${wait === 1 ? '' : 's'} before requesting another code.`, 'CODE_COOLDOWN');
-  if (sent >= MAX_CODES_PER_HOUR) throw tooMany('Too many codes were sent to this email. Please try again in an hour.', 'CODE_LIMIT');
-}
-
-async function deliver(mailer, email, code) {
-  try {
-    await mailer.sendVerificationCode(email, code, CODE_MINUTES);
-  } catch (err) {
-    console.error('[mailer] Could not send a verification code:', err.message);
-    throw new HttpError(502, 'We could not send the email right now. Please try again in a moment.', 'EMAIL_FAILED');
-  }
-}
-
-async function findPending(signupId) {
-  if (!signupId) return null;
-  const { rows } = await query(
-    `SELECT *, greatest(0, ceil(${RESEND_SECONDS} - extract(epoch FROM now() - last_sent_at)))::int AS resend_in
-       FROM pending_signups
-      WHERE id = $1 AND created_at > now() - interval '${SIGNUP_HOURS} hours'`,
-    [signupId]
-  );
-  return rows[0] || null;
-}
-
 /** Where the visitor is in the sign-up, so a page reload resumes in the right place. */
 async function getStatus(signupId) {
-  const pending = await findPending(signupId);
+  const pending = await codes.find(codes.SIGNUPS, signupId);
   if (!pending) return { step: 'email' };
   if (pending.verified_at) return { step: 'details', email: pending.email };
   return { step: 'code', email: pending.email, resendInSeconds: pending.resend_in };
 }
 
 async function start({ email, password, confirmPassword }, mailer) {
+  codes.assertEmailEnabled(mailer);
   const address = v.universityEmail(email);
   students.validatePassword(password);
   if (password !== confirmPassword) throw badRequest('Passwords do not match.');
@@ -96,73 +43,60 @@ async function start({ email, password, confirmPassword }, mailer) {
 
   const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
   const id = crypto.randomUUID();
-  const code = newCode();
+  const code = codes.newCode();
 
   await withTransaction(async (client) => {
-    await client.query(`DELETE FROM pending_signups WHERE created_at < now() - interval '${SIGNUP_HOURS} hours'`);
-    await assertCanSendCode(client, address);
+    await codes.assertCanSend(client, codes.SIGNUPS, address);
     await client.query(
       `INSERT INTO pending_signups (id, email, password_hash, code_hash, code_expires_at)
-       VALUES ($1, $2, $3, $4, now() + interval '${CODE_MINUTES} minutes')`,
-      [id, address, passwordHash, hashCode(id, code)]
+       VALUES ($1, $2, $3, $4, now() + interval '${codes.CODE_MINUTES} minutes')`,
+      [id, address, passwordHash, codes.hashCode(id, code)]
     );
   });
 
   try {
-    await deliver(mailer, address, code);
+    await codes.deliver(() => mailer.sendVerificationCode(address, code, codes.CODE_MINUTES));
   } catch (err) {
     // Nothing arrived, so don't make the student wait out the cooldown.
     await query('DELETE FROM pending_signups WHERE id = $1', [id]);
     throw err;
   }
-  return { signupId: id, email: address, resendInSeconds: RESEND_SECONDS };
+  return { signupId: id, email: address, resendInSeconds: codes.RESEND_SECONDS };
 }
 
 async function resend(signupId, mailer) {
-  const pending = await findPending(signupId);
+  codes.assertEmailEnabled(mailer);
+  const pending = await codes.find(codes.SIGNUPS, signupId);
   if (!pending) throw signupExpired();
   if (pending.verified_at) throw badRequest('Your email is already verified.', 'ALREADY_VERIFIED');
 
-  const code = newCode();
+  const code = codes.newCode();
   await withTransaction(async (client) => {
-    await assertCanSendCode(client, pending.email);
+    await codes.assertCanSend(client, codes.SIGNUPS, pending.email);
     await client.query(
       `UPDATE pending_signups
-          SET code_hash = $2, code_expires_at = now() + interval '${CODE_MINUTES} minutes',
+          SET code_hash = $2, code_expires_at = now() + interval '${codes.CODE_MINUTES} minutes',
               code_attempts = 0, codes_sent = codes_sent + 1, last_sent_at = now()
         WHERE id = $1 AND verified_at IS NULL`,
-      [pending.id, hashCode(pending.id, code)]
+      [pending.id, codes.hashCode(pending.id, code)]
     );
   });
 
   try {
-    await deliver(mailer, pending.email, code);
+    await codes.deliver(() => mailer.sendVerificationCode(pending.email, code, codes.CODE_MINUTES));
   } catch (err) {
-    await query(`UPDATE pending_signups SET last_sent_at = now() - interval '${RESEND_SECONDS} seconds' WHERE id = $1`, [pending.id]);
+    await query(`UPDATE pending_signups SET last_sent_at = now() - interval '${codes.RESEND_SECONDS} seconds' WHERE id = $1`, [pending.id]);
     throw err;
   }
-  return { email: pending.email, resendInSeconds: RESEND_SECONDS };
+  return { email: pending.email, resendInSeconds: codes.RESEND_SECONDS };
 }
 
 async function verify(signupId, { code }) {
-  const pending = await findPending(signupId);
+  const pending = await codes.find(codes.SIGNUPS, signupId);
   if (!pending) throw signupExpired();
   if (pending.verified_at) return { email: pending.email };
 
-  const entered = String(code ?? '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(entered)) throw badRequest('Enter the 6-digit code from the email.', 'CODE_INVALID');
-
-  // Count the attempt before comparing, so parallel guesses cannot exceed the limit.
-  const { rows } = await query(
-    `UPDATE pending_signups SET code_attempts = code_attempts + 1
-      WHERE id = $1 AND verified_at IS NULL AND code_attempts < $2 AND code_expires_at > now()
-      RETURNING code_hash`,
-    [pending.id, MAX_CODE_ATTEMPTS]
-  );
-  if (!rows.length) throw badRequest('That code is no longer valid. Please request a new one.', 'CODE_EXPIRED');
-  if (!sameHash(rows[0].code_hash, hashCode(pending.id, entered))) {
-    throw badRequest('That code is not correct. Check the email and try again.', 'CODE_INVALID');
-  }
+  await codes.check(codes.SIGNUPS, pending.id, code);
   await query('UPDATE pending_signups SET verified_at = now() WHERE id = $1', [pending.id]);
   return { email: pending.email };
 }
@@ -184,7 +118,7 @@ async function assertOwnsOldAccount(account, currentPassword) {
 }
 
 async function complete(signupId, body) {
-  const pending = await findPending(signupId);
+  const pending = await codes.find(codes.SIGNUPS, signupId);
   if (!pending) throw signupExpired();
   if (!pending.verified_at) throw badRequest('Please verify your email first.', 'EMAIL_NOT_VERIFIED');
 

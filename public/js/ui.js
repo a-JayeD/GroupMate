@@ -366,6 +366,27 @@ export function setFieldError(input, message) {
   if (el) el.textContent = message;
 }
 
+/** `checks` is a list of [input, error message or '']. Returns true when all are fine. */
+export function validate(checks) {
+  checks.forEach(([input, message]) => setFieldError(input, message));
+  return checks.every(([, message]) => !message);
+}
+
+/** Keep a "Resend code" button disabled for a number of seconds. */
+const countdowns = new WeakMap();
+export function startCountdown(button, seconds) {
+  clearInterval(countdowns.get(button));
+  const availableAt = Date.now() + seconds * 1000;
+  const render = () => {
+    const left = Math.ceil((availableAt - Date.now()) / 1000);
+    button.disabled = left > 0;
+    button.firstElementChild.textContent = left > 0 ? `Resend code in ${left}s` : 'Resend code';
+    if (left <= 0) clearInterval(countdowns.get(button));
+  };
+  countdowns.set(button, setInterval(render, 1000));
+  render();
+}
+
 export function showFormError(container, message) {
   if (!container) return;
   if (!message) {
