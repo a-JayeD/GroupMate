@@ -14,6 +14,15 @@ describe('Group creation, discovery and management', () => {
   });
   after(() => h.closePool());
 
+  test('the catalog lists the UIU courses and faculty, with at most 5 members per group', () => {
+    assert.equal(cat.courses.length, 45);
+    assert.ok(cat.courses.every((c) => c.maxGroupSize === 5));
+    assert.equal(cat.courses[0].name, 'Final Year Design Project');
+    assert.equal(cat.courses.at(-1).name, 'Others');
+    assert.equal(cat.faculties.length, 119);
+    assert.equal(cat.supervisors.length, 119);
+  });
+
   test('creates a regular course group with the creator as first member', async () => {
     const id = await h.createGroup(creator, {
       groupName: 'Late-Night Coders',
@@ -60,9 +69,9 @@ describe('Group creation, discovery and management', () => {
   });
 
   test('validates capacity rules', async () => {
-    // Above the course limit (AOOP limit is 4)
+    // Above the course limit (5)
     let err = await h.createGroup(creator, { courseId: cat.aoop.id, termId: cat.fall.id, maximumMembers: 9 }, 400);
-    assert.match(err.error, /between 2 and 4/);
+    assert.match(err.error, /between 2 and 5/);
 
     // Members already fill the group: no room to recruit
     err = await h.createGroup(

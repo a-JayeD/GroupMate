@@ -37,7 +37,7 @@ function selectedTerm() {
 function populateFilters() {
   courseSelect.innerHTML =
     `<option value="">All courses</option>` +
-    catalog.courses.map((c) => `<option value="${c.id}">${esc(c.name)}${c.isFydp ? '' : ` · ${esc(c.code)}`}</option>`).join('');
+    catalog.courses.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   termSelect.innerHTML =
     `<option value="">All semesters</option>` + catalog.terms.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
 

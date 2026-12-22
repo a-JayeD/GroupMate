@@ -81,9 +81,9 @@ async function getCatalog(agent) {
     faculties,
     supervisors,
     fydp: course('FYDP'),
-    dbms: course('CSE 3521'),
-    sad: course('CSE 3411'),
-    aoop: course('CSE 2118'),
+    dbms: course('DBMS'),
+    sad: course('SAD'),
+    aoop: course('AOOP'),
     fall: terms.find((t) => t.name === 'Fall 2026'),
     spring: terms.find((t) => t.name === 'Spring 2027'),
   };

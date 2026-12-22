@@ -88,7 +88,8 @@ projectmate/
 │   └── assets/                # logo.svg, footer photos (see public/assets/README.md)
 ├── supabase/
 │   ├── migrations/            # 001_initial_schema.sql, 002_email_verification.sql,
-│   │                          # 003_password_reset.sql, 004_app_role_policies.sql
+│   │                          # 003_password_reset.sql, 004_app_role_policies.sql,
+│   │                          # 005_real_courses_and_faculty.sql
 │   └── seed.sql
 ├── tests/                     # Automated API + concurrency tests
 ├── .env.example
@@ -222,7 +223,7 @@ Pick **one** option:
 
 - **Automatic (recommended):** do nothing. Each time the server starts it applies pending migrations, and it loads `seed.sql` the first time, when the `courses` table is empty.
 - **From your computer:** set `DATABASE_URL` in `.env`, then run `npm run db:seed`.
-- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `002_email_verification.sql`, `003_password_reset.sql`, `004_app_role_policies.sql` and `supabase/seed.sql`. All files are idempotent, so running them again is harmless.
+- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `002_email_verification.sql`, `003_password_reset.sql`, `004_app_role_policies.sql`, `005_real_courses_and_faculty.sql` and `supabase/seed.sql`. All files are idempotent, so running them again is harmless.
 
 The migration enables **Row Level Security** on every table with no policies. That blocks access through Supabase's public REST API keys. Only the Node.js server, which connects as the table owner, can read or write data.
 
@@ -436,12 +437,12 @@ What is covered (68 tests):
 
 Reference data lives in the database. Edit it in **Supabase → Table Editor**:
 
-- **Add a course:** insert into `courses` (`course_code`, `course_name`, `maximum_group_size`, `is_fydp`, `active_status = true`).
+- **Add a course:** insert into `courses` (`course_name`, `maximum_group_size`, `is_fydp`, `active_status = true`). `course_code` is an optional short name such as `DBMS`, shown as a label.
 - **Start a new semester:** insert into `academic_terms` (`term_name` such as `Summer 2027`, plus `start_date`). Set old terms to `active_status = false`. The dashboard pre-selects the most recent active term that has started.
 - **Faculty and supervisors:** insert into `faculties`, and into `supervisors` (optionally linking `faculty_id`).
 - **Retire something:** set `active_status = false` instead of deleting, so existing groups keep their history.
 
-> The faculty and supervisor names in `seed.sql` are **fictional placeholders**. Replace them with your department's real list before launch. Course codes and group sizes are examples too.
+`seed.sql` holds the UIU CSE and EEE courses, with at most 5 members per group, and the UIU faculty list. Every faculty member is also listed as a possible FYDP supervisor; set `active_status = false` in `supervisors` for anyone who does not supervise.
 
 The browser loads this data from `/api/catalog`, so nothing needs to change in the frontend.
 

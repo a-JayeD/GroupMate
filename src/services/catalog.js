@@ -7,7 +7,7 @@ const { query } = require('../db/pool');
 async function listCourses() {
   const { rows } = await query(
     `SELECT id, course_code, course_name, description, is_fydp, maximum_group_size
-       FROM courses WHERE active_status ORDER BY is_fydp DESC, course_name`
+       FROM courses WHERE active_status ORDER BY is_fydp DESC, course_name = 'Others', course_name`
   );
   return rows.map((r) => ({
     id: r.id,

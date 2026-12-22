@@ -51,7 +51,7 @@ function headerCard() {
     <section class="card card--accent" aria-labelledby="group-title">
       <div class="spread" style="align-items:flex-start;flex-wrap:wrap">
         <div class="cluster">
-          ${badge(group.course.code, 'accent')}
+          ${group.course.code ? badge(group.course.code, 'accent') : ''}
           ${badge(group.term.name, 'outline', { iconName: 'calendar' })}
           ${groupStatusBadge(group)}
         </div>

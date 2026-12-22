@@ -427,6 +427,16 @@
   gap: 8px;
 }
 
+.chip-select--scroll {
+  max-height: 232px;
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.chip[hidden] {
+  display: none;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
