@@ -19,12 +19,27 @@ const loginLimiter = rateLimit({
   handler: json429('Too many login attempts. Please wait 15 minutes and try again.'),
 });
 
-const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
+/**
+ * Wrong old passwords while connecting an older account (403): 10 per 15 minutes per IP.
+ * Other sign-up mistakes don't count, since a whole campus can share one IP.
+ */
+const oldPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
   limit: scale(10),
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req, res) => res.statusCode !== 403,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  handler: json429('Too many accounts created from this network. Please try again later.'),
+  handler: json429('Too many incorrect passwords. Please wait 15 minutes and try again.'),
+});
+
+/** Verification emails. Many students share one campus IP; signup.js also limits each address. */
+const sendCodeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: scale(30),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: json429('Too many verification codes requested from this network. Please try again later.'),
 });
 
 const uploadLimiter = rateLimit({
@@ -61,4 +76,4 @@ function sameOriginOnly(req, res, next) {
   return res.status(403).json({ error: 'Cross-site request blocked.', code: 'BAD_ORIGIN' });
 }
 
-module.exports = { loginLimiter, registerLimiter, uploadLimiter, apiLimiter, sameOriginOnly };
+module.exports = { loginLimiter, oldPasswordLimiter, sendCodeLimiter, uploadLimiter, apiLimiter, sameOriginOnly };

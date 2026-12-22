@@ -18,6 +18,7 @@ const { createApp } = require('./src/app');
 const { runMigrations, runSeed } = require('./src/db/migrate');
 const { query, closePool } = require('./src/db/pool');
 const { createSupabaseStorage } = require('./src/services/storage');
+const { createBrevoMailer } = require('./src/services/mailer');
 const { startExpiryJob, stopExpiryJob } = require('./src/services/requests');
 
 async function main() {
@@ -30,7 +31,11 @@ async function main() {
   const storage = createSupabaseStorage(config);
   if (!storage) console.warn('[storage] Supabase Storage is not configured — profile picture uploads are disabled.');
 
-  const app = createApp({ storage });
+  // Always configured in production (see validateConfig).
+  const mailer = createBrevoMailer(config) || undefined;
+  if (!mailer) console.warn('[mailer] Email is not configured — verification codes will be printed here instead of emailed.');
+
+  const app = createApp({ storage, mailer });
   const server = app.listen(config.port, () => {
     console.log(`ProjectMate is running on http://localhost:${config.port} (${config.nodeEnv})`);
   });

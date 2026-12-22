@@ -66,6 +66,10 @@
               <input class="input mono" id="studentIdField" readonly />
               <div class="hint">Your Student ID can't be changed because groups use it to recognise you.</div>
             </div>
+            <div class="field">
+              <label class="label" for="emailField">University email</label>
+              <input class="input" id="emailField" readonly />
+            </div>
             <datalist id="departments"></datalist>
             <div class="form-error" id="form-error" role="alert" hidden></div>
             <div class="spread">
@@ -79,7 +83,7 @@
           <div class="spread">
             <div>
               <h2>Log out</h2>
-              <p class="muted small">You'll need your Student ID and password to log back in.</p>
+              <p class="muted small">You'll need your university email and password to log back in.</p>
             </div>
             <button type="button" class="btn btn-danger" data-logout>
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>

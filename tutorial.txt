@@ -238,6 +238,16 @@ JPG / PNG / WebP কিনা।
    SUPABASE_SERVICE_ROLE_KEY = eyJhbGciOi... (অনেক লম্বা)
    SUPABASE_STORAGE_BUCKET   = profile-pictures
 
+---- ৫.২ Verification email এর জন্য Brevo ----
+নতুন account খোলার সময় student এর UIU email এ ৬ সংখ্যার code যায়।
+এই email পাঠাতে Brevo লাগে (free plan এ দিনে ৩০০ email)।
+
+  ১. https://www.brevo.com এ account খুলুন।
+  ২. Senders, Domains & Dedicated IPs -> Senders এ যে address থেকে code
+     যাবে সেটা যোগ করে verify করুন। এটাই EMAIL_FROM।
+  ৩. SMTP & API -> API Keys থেকে নতুন key বানান। এটাই BREVO_API_KEY।
+     এটাও service_role key এর মতো গোপন রাখুন।
+
 
 =====================================================================
 ধাপ ৬ : নিজের কম্পিউটারে চালানো (Local test)
@@ -290,6 +300,7 @@ quote দেবেন না):
 
 নোট: Local এ SUPABASE_URL আর SUPABASE_SERVICE_ROLE_KEY না দিলেও app
 চলবে, শুধু profile picture upload কাজ করবে না।
+BREVO_API_KEY না দিলে code টা email এ না গিয়ে terminal এ দেখাবে।
 
 ---- ৬.৬ Server চালু ----
 
@@ -302,14 +313,16 @@ quote দেবেন না):
 সব ঠিক থাকলে terminal এ এরকম দেখাবে:
 
     [migrate] applied 001_initial_schema.sql
+    [migrate] applied 002_email_verification.sql
     [migrate] seed data applied
     ProjectMate is running on http://localhost:3000 (development)
 
 ---- ৬.৭ Browser এ test ----
 Browser এ যান:  http://localhost:3000
 
-  [ ] Register করুন (Student ID + password)
-  [ ] Profile complete করুন (নাম, department, batch)
+  [ ] Register করুন (.uiu.ac.bd email + password)
+  [ ] Email এ (অথবা terminal এ) আসা ৬ সংখ্যার code দিন
+  [ ] Student ID, নাম, department, batch দিয়ে account তৈরি শেষ করুন
   [ ] Profile picture upload করে দেখুন
   [ ] একটা group create করুন
   [ ] Course dropdown এ course দেখা যাচ্ছে কিনা দেখুন
@@ -429,6 +442,8 @@ https://render.com এ "Get Started" -> "GitHub" দিয়ে sign up কর�
    SUPABASE_URL                 https://xxxx.supabase.co
    SUPABASE_SERVICE_ROLE_KEY    (ধাপ ৫ এর service_role key)
    SUPABASE_STORAGE_BUCKET      profile-pictures
+   BREVO_API_KEY                (ধাপ ৫.২ এর API key)
+   EMAIL_FROM                   (ধাপ ৫.২ এ verify করা sender email)
    GITHUB_REPO_URL              https://github.com/<your-username>/projectmate
                                 (optional — না দিলে footer link লুকানো থাকবে)
 
@@ -477,7 +492,7 @@ deploy ভাঙা হলে পুরনো version চালু রাখব�
   [ ] https://your-app.onrender.com/api/health  খুললে
       {"status":"ok"} দেখাচ্ছে (মানে server + database দুটোই ঠিক আছে)
   [ ] Login page আসছে
-  [ ] নতুন account register করা যাচ্ছে
+  [ ] আসল UIU email দিয়ে নতুন account খোলা যাচ্ছে (code inbox এ আসছে)
   [ ] Login করার পরে logout হয়ে যাচ্ছে না
       (হলে ধাপ ১৩ দেখুন — সাধারণত NODE_ENV বা https এর সমস্যা)
   [ ] Profile picture upload হচ্ছে
@@ -626,6 +641,16 @@ Local এ হলে terminal এর error message পড়ুন।
 সমস্যা: "Profile picture uploads are not configured"
 সমাধান: SUPABASE_URL এবং SUPABASE_SERVICE_ROLE_KEY সেট করুন।
 -------------------------------------------------------------------
+সমস্যা: Verification code email আসছে না
+সমাধান: Spam folder দেখুন। Render এর Logs এ [mailer] লেখা line এ কারণ
+        থাকবে। BREVO_API_KEY ঠিক আছে কিনা, EMAIL_FROM Brevo তে verify
+        করা কিনা, এবং দিনের ৩০০ email শেষ কিনা দেখুন।
+-------------------------------------------------------------------
+সমস্যা: পুরনো account এ Student ID দিয়ে login হচ্ছে না
+সমাধান: এখন login হয় email দিয়ে। "Create an account" এ গিয়ে UIU email
+        verify করুন, একই Student ID দিন, তারপর পুরনো password দিন।
+        আগের সব group থেকে যাবে।
+-------------------------------------------------------------------
 সমস্যা: ছবি upload এ storage error
 সমাধান: Bucket এর নাম আর SUPABASE_STORAGE_BUCKET হুবহু এক কিনা
         দেখুন, এবং bucket টা "Public" কিনা।
@@ -675,11 +700,11 @@ Launch এর আগে প্রতিটি টিক দিন:
       বদলানো হয়েছে
 
 জেনে রাখুন (সিস্টেমের সীমাবদ্ধতা):
-  - Student ID verify করা হয় না। যে কেউ যেকোনো অব্যবহৃত Student ID দিয়ে
-    register করতে পারে। ভুল করে কেউ group এ যুক্ত হলে সে নিজেই
+  - UIU email verify করা হয়, কিন্তু Student ID টা university র তালিকার
+    সাথে মেলানো হয় না। ভুল করে কেউ group এ যুক্ত হলে সে নিজেই
     leave করতে পারে।
   - কোনো admin dashboard নেই। Data পরিবর্তন Supabase থেকে করতে হয়।
-  - Notification শুধু app এর ভিতরে — email/SMS যায় না।
+  - Notification শুধু app এর ভিতরে — email এ শুধু verification code যায়।
 
 
 =====================================================================
@@ -699,6 +724,9 @@ SESSION_MAX_AGE_DAYS        না               7                  Login কত
 SUPABASE_URL                production এ হ্যাঁ —                  Supabase project URL
 SUPABASE_SERVICE_ROLE_KEY   production এ হ্যাঁ —                  ছবি upload এর secret key
 SUPABASE_STORAGE_BUCKET     না               profile-pictures   ছবির bucket এর নাম
+BREVO_API_KEY               production এ হ্যাঁ —                  Verification code পাঠানোর key
+EMAIL_FROM                  production এ হ্যাঁ —                  যে address থেকে code যাবে
+EMAIL_FROM_NAME             না               ProjectMate        Sender এর নাম
 MAX_UPLOAD_MB               না               2                  ছবির সর্বোচ্চ size (MB)
 GITHUB_REPO_URL             না               —                  Footer এ GitHub link
 REPORT_THRESHOLD            না               3                  কয়টা report এ auto-archive

@@ -17,20 +17,21 @@ ProjectMate helps university students find project groups for their courses — 
 4. [How the rules work](#how-the-rules-work)
 5. [Local development](#local-development)
 6. [Supabase setup](#supabase-setup)
-7. [GitHub setup](#github-setup)
-8. [Render deployment](#render-deployment)
-9. [Environment variables](#environment-variables)
-10. [Testing](#testing)
-11. [Maintaining courses, terms, faculty and supervisors](#maintaining-courses-terms-faculty-and-supervisors)
-12. [API reference](#api-reference)
-13. [Troubleshooting](#troubleshooting)
-14. [Known limitations](#known-limitations)
+7. [Email setup](#email-setup)
+8. [GitHub setup](#github-setup)
+9. [Render deployment](#render-deployment)
+10. [Environment variables](#environment-variables)
+11. [Testing](#testing)
+12. [Maintaining courses, terms, faculty and supervisors](#maintaining-courses-terms-faculty-and-supervisors)
+13. [API reference](#api-reference)
+14. [Troubleshooting](#troubleshooting)
+15. [Known limitations](#known-limitations)
 
 ---
 
 ## Features
 
-- **Accounts:** register with Student ID + password (bcrypt-hashed), complete a profile (name, department, batch, optional photo), edit it later.
+- **Accounts:** sign up with a UIU email (`name@bscse.uiu.ac.bd`) and password, confirm a 6-digit code sent to that inbox, then enter Student ID, name, department and batch. Log in with email + password. Edit the profile and add a photo later.
 - **Explore:** browse recruiting groups by course and semester, with a load-more list and a friendly empty state ("Create Your Own Group").
 - **Create groups:** name, course, semester, maximum team size (capped per course), existing groupmates (no account needed), project importance, preferred faculty (multiple), preferred FYDP supervisors (FYDP only), private project idea, private WhatsApp number.
 - **Two-step joining:** request → creator approves (an invitation that reserves a seat for 48 h) → student accepts → member. Joining one group automatically cancels the student's other requests and invitations for the same course and semester.
@@ -47,6 +48,7 @@ ProjectMate helps university students find project groups for their courses — 
 | Frontend | HTML5, CSS3, vanilla JavaScript (ES modules), Fetch API, inline Lucide icons   |
 | Backend  | Node.js (≥ 20), Express 5, REST API                                            |
 | Database | Supabase PostgreSQL (`pg`), sessions stored in Postgres (`connect-pg-simple`)  |
+| Email    | Brevo HTTPS API for verification codes (Render's free plan blocks SMTP)         |
 | Files    | Supabase Storage for profile pictures (`@supabase/supabase-js`, `multer`)      |
 | Security | `bcrypt`, `express-session`, `helmet`, `express-rate-limit`                    |
 | Hosting  | One Render web service serving both the API and the frontend                  |
@@ -69,7 +71,9 @@ projectmate/
 │   │   ├── membership.js      # Locking, capacity, archiving, Student ID linking (shared rules)
 │   │   ├── groups.js          # Discovery, details/privacy, create, edit, members, reports
 │   │   ├── requests.js        # Join requests, invitations, expiry
-│   │   ├── students.js        # Register, login, profile
+│   │   ├── signup.js          # Email → code → details, then the account is created
+│   │   ├── students.js        # Login, profile
+│   │   ├── mailer.js          # Sends verification codes
 │   │   ├── notifications.js   # In-app notifications
 │   │   ├── catalog.js         # Courses, terms, faculty, supervisors
 │   │   └── storage.js         # Supabase Storage uploads (with image signature checks)
@@ -81,7 +85,7 @@ projectmate/
 │   ├── js/                    # api.js, app.js (shell), ui.js, icons.js, cards.js + one file per page
 │   └── assets/                # logo.svg, footer photos (see public/assets/README.md)
 ├── supabase/
-│   ├── migrations/001_initial_schema.sql
+│   ├── migrations/            # 001_initial_schema.sql, 002_email_verification.sql
 │   └── seed.sql
 ├── tests/                     # Automated API + concurrency tests
 ├── .env.example
@@ -136,9 +140,19 @@ Approving a request sets `invitation_expires_at = now() + INVITATION_EXPIRY_HOUR
 
 Archiving cancels open requests and invitations (with notifications), hides the group from Explore and keeps all records. Members can still open the group. Archived groups never reopen automatically.
 
+### Sign-up and email verification
+
+1. **Email:** the address must end with `.uiu.ac.bd` (for example `name@bscse.uiu.ac.bd`). Plain `@uiu.ac.bd` addresses and `+` aliases are refused.
+2. **Code:** 6 digits, valid for 10 minutes and 5 attempts. A new code can be requested after 60 seconds, up to 5 per hour per address.
+3. **Details:** Student ID, full name, department and batch. Only now is the row in `students` created.
+
+Each email and each Student ID can belong to one account. An unfinished sign-up is kept in `pending_signups` for 24 hours, tied to the browser that started it.
+
+**Accounts from before email login** have no email, so they can no longer log in with their Student ID. Their owner signs up with a UIU email, enters the same Student ID and is asked for the old password. The email is then attached to the existing account, so groups and requests are kept. Browsers that are already logged in stay logged in until their session ends.
+
 ### Automatic Student ID matching
 
-If a creator adds `Nabila · 011221300` and Nabila later registers with `011221300`, her account is linked to that membership automatically. If the account already exists, it is linked as soon as the creator adds it. Either way she gets a notification and can leave if it's a mistake. Matching is a convenience, **not identity verification**: Student IDs are self-declared.
+If a creator adds `Nabila · 011221300` and Nabila later registers with `011221300`, her account is linked to that membership automatically. If the account already exists, it is linked as soon as the creator adds it. Either way she gets a notification and can leave if it's a mistake. Matching is a convenience, **not identity verification**: the email is verified, but the Student ID is typed in by the student.
 
 ## Local development
 
@@ -154,6 +168,7 @@ cp .env.example .env
 #    - DATABASE_SSL=true for Supabase, false for local Postgres
 #    - SESSION_SECRET: any long random string
 #    - SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY: optional locally (needed for photo uploads)
+#    - BREVO_API_KEY / EMAIL_FROM: optional locally (without them, codes are printed in the terminal)
 
 # 3. Start the app (auto-applies migrations; seeds an empty database)
 npm run dev        # restarts on file changes
@@ -161,7 +176,7 @@ npm run dev        # restarts on file changes
 npm start
 ```
 
-Open http://localhost:3000. Register an account, complete your profile, and create a group.
+Open http://localhost:3000. Create an account (the code appears in the terminal if email isn't configured) and create a group.
 
 Database commands, which run against `DATABASE_URL`:
 
@@ -198,7 +213,7 @@ Pick **one** option:
 
 - **Automatic (recommended):** do nothing. Each time the server starts it applies pending migrations, and it loads `seed.sql` the first time, when the `courses` table is empty.
 - **From your computer:** set `DATABASE_URL` in `.env`, then run `npm run db:seed`.
-- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `supabase/seed.sql`. Both files are idempotent, so running them again is harmless.
+- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `002_email_verification.sql` and `supabase/seed.sql`. All files are idempotent, so running them again is harmless.
 
 The migration enables **Row Level Security** on every table with no policies. That blocks access through Supabase's public REST API keys. Only the Node.js server, which connects as the table owner, can read or write data.
 
@@ -228,6 +243,16 @@ The server also checks every upload: maximum 2 MB, and the file's actual bytes m
 | `SUPABASE_STORAGE_BUCKET`   | the bucket name from step 4 (`profile-pictures`)                                  |
 
 > The service-role key bypasses all security. Put it **only** in `.env` and in Render's environment settings. Never commit it, and never put it in frontend code.
+
+## Email setup
+
+Verification codes are sent through [Brevo](https://www.brevo.com). Its free plan allows 300 emails per day.
+
+1. Create a Brevo account.
+2. Under **Senders, Domains & Dedicated IPs → Senders**, add the address codes should come from and confirm it. This is your `EMAIL_FROM`. If you own a domain, authenticate it there too, so codes are less likely to land in spam.
+3. Under **SMTP & API → API Keys**, generate a key. This is your `BREVO_API_KEY`. Treat it like a password.
+
+Before announcing the site, sign up once with a real UIU address and check that the code arrives in the inbox.
 
 ## GitHub setup
 
@@ -302,6 +327,8 @@ Under **Environment → Add Environment Variable**, add:
 | `SUPABASE_URL`              | your project URL                                          |
 | `SUPABASE_SERVICE_ROLE_KEY` | your service-role key                                     |
 | `SUPABASE_STORAGE_BUCKET`   | `profile-pictures`                                        |
+| `BREVO_API_KEY`             | your Brevo API key                                        |
+| `EMAIL_FROM`                | the sender address you verified in Brevo                  |
 | `GITHUB_REPO_URL`           | `https://github.com/<your-username>/projectmate` (optional) |
 
 Generate a session secret with:
@@ -347,11 +374,14 @@ See [Troubleshooting](#troubleshooting). The **Logs** tab shows startup errors. 
 | `SUPABASE_SERVICE_ROLE_KEY` | **yes in prod**   | —                  | Server-only key used to upload profile pictures.                     |
 | `SUPABASE_STORAGE_BUCKET`   | no                | `profile-pictures` | Public bucket for profile pictures.                                  |
 | `MAX_UPLOAD_MB`             | no                | `2`                | Max profile picture size.                                            |
+| `BREVO_API_KEY`             | **yes in prod**   | —                  | Sends verification codes. If empty locally, codes are printed.       |
+| `EMAIL_FROM`                | **yes in prod**   | —                  | Sender address, verified in Brevo.                                   |
+| `EMAIL_FROM_NAME`           | no                | `ProjectMate`      | Sender name shown in the inbox.                                      |
 | `GITHUB_REPO_URL`           | no                | —                  | Shows "Star this project on GitHub" in the footer; hidden if empty.  |
 | `REPORT_THRESHOLD`          | no                | `3`                | Unique reports that auto-archive a group.                            |
 | `INVITATION_EXPIRY_HOURS`   | no                | `48`               | Hours a student has to accept an invitation.                         |
 
-The server refuses to start in production without `DATABASE_URL`, a 32+ character `SESSION_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and it prints exactly what is missing. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
+The server refuses to start in production without `DATABASE_URL`, a 32+ character `SESSION_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY` and `EMAIL_FROM`, and it prints exactly what is missing. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
 
 ## Testing
 
@@ -369,11 +399,11 @@ TEST_DATABASE_URL=postgres://user:pass@localhost:5432/projectmate_test npm test
 
 Run a single file with `npm test -- requests` (matches part of the file name).
 
-What is covered (59 tests):
+What is covered (64 tests):
 
 | File                   | Scenarios                                                                                                                                                       |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth.test.js`         | registration, password hashing, duplicate IDs, validation, login, wrong password, logout, profile completion/editing, protected endpoints, page redirects, CSRF origin check |
+| `auth.test.js`         | email domain rules, verification codes (attempts, expiry, resend limits), sign-up steps, duplicate emails/IDs, connecting older accounts, password hashing, login, wrong password, logout, profile editing, protected endpoints, page redirects, CSRF origin check |
 | `groups.test.js`       | regular + FYDP groups, faculty multi-select, supervisors only for FYDP, unregistered members, creator auto-added, capacity rules, private idea + sharing, WhatsApp privacy, creator-only edits, listings, leaving |
 | `requests.test.js`     | request + notification, duplicates, decline, approve/invite, decline invitation, accept, other same-course requests cancelled, multiple courses, one group per course/term, withdraw, expiry releases capacity, over-approval blocked |
 | `matching.test.js`     | unlinked members, linking on registration, no duplicates, restrictions on linked accounts, linking existing accounts, leaving                                   |
@@ -400,8 +430,12 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message", "cod
 
 | Method & path                          | Who                 | Description                                         |
 | -------------------------------------- | ------------------- | --------------------------------------------------- |
-| `POST /api/auth/register`              | visitor             | `{ studentId, password, confirmPassword }`          |
-| `POST /api/auth/login`                 | visitor             | `{ studentId, password }`                           |
+| `GET /api/auth/signup`                 | visitor             | Current sign-up step (`email`, `code`, `details`)   |
+| `POST /api/auth/signup/start`          | visitor             | `{ email, password, confirmPassword }`, emails a code |
+| `POST /api/auth/signup/resend`         | visitor             | Email a new code                                    |
+| `POST /api/auth/signup/verify`         | visitor             | `{ code }`                                          |
+| `POST /api/auth/signup/complete`       | verified visitor    | `{ studentId, fullName, department, batch, currentPassword? }`, creates the account |
+| `POST /api/auth/login`                 | visitor             | `{ email, password }`                               |
 | `POST /api/auth/logout`                | student             | End the session                                     |
 | `GET /api/auth/me`                     | student             | Current user + unread notification count            |
 | `GET /api/profile` · `PUT /api/profile`| student             | View / update `{ fullName, department, batch }`     |
@@ -445,6 +479,8 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message", "cod
 | `Max client connections reached` / `too many connections`   | Lower `DATABASE_POOL_MAX` (e.g. `3`), especially when running locally and on Render at the same time.                                       |
 | Logged out immediately after logging in on Render           | Make sure `NODE_ENV=production` and that you open the `https://` URL (secure cookies need HTTPS).                                           |
 | "Profile picture uploads are not configured"                | Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.                                                                                         |
+| "We could not send the email right now"                     | See the `[mailer]` line in the logs. Usually a wrong `BREVO_API_KEY`, an unverified `EMAIL_FROM`, or an IP blocked by Brevo's security settings. |
+| Codes don't arrive                                          | Check spam and Brevo's transactional logs. The free plan stops at 300 emails per day.                                                       |
 | Photo uploads fail with a storage error                     | The bucket name must match `SUPABASE_STORAGE_BUCKET`, and the bucket must be **Public**.                                                    |
 | First request after a while is slow                         | Render's free instances sleep when idle and take a moment to wake up. A paid instance avoids this.                                          |
 | No courses in the dropdown                                  | Seed data missing: run `npm run db:seed` or paste `supabase/seed.sql` into the SQL editor. Check that `active_status` is `true`.             |
@@ -452,9 +488,10 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message", "cod
 
 ## Known limitations
 
-- **Student IDs are not verified.** Anyone can register any unused Student ID, and a creator can add any ID to their group. Exact-ID matching is a convenience feature, not proof of identity. Students linked by mistake can leave the group.
+- **Student IDs are not checked against university records.** Every account has a verified UIU email, but a student could still type someone else's unused ID, and a creator can add any ID to their group. Exact-ID matching is a convenience feature, not proof of identity. Students linked by mistake can leave the group.
 - **No admin dashboard.** Reports archive groups automatically. Reference data is edited in Supabase.
-- **No email, SMS, push or WhatsApp integration.** Notifications are in-app only (the badge refreshes every minute).
+- **No password reset.** A forgotten password has to be handled in the database for now.
+- **No email, SMS, push or WhatsApp notifications.** Email is used only for verification codes. Notifications are in-app only (the badge refreshes every minute).
 - **No ownership transfer.** A creator who wants to stop managing a group archives it, or leaves (which archives it).
 - **Archived groups never reopen automatically** in Version 1.0, even if a member later leaves.
 - **Supabase's TLS certificate isn't pinned.** The database connection is encrypted, but the CA isn't verified, which is the common setup on Render.

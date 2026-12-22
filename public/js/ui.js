@@ -322,6 +322,30 @@ export function errorState(message, retryLabel = 'Try again') {
   });
 }
 
+/** Show / hide buttons for password inputs: <button data-toggle-password="inputId">. */
+export function initPasswordToggles() {
+  $$('[data-toggle-password]').forEach((button) => {
+    const input = document.getElementById(button.dataset.togglePassword);
+    const render = () => {
+      const visible = input.type === 'text';
+      button.innerHTML = icon(visible ? 'eye-off' : 'eye');
+      button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    };
+    button.addEventListener('click', () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      render();
+      input.focus();
+    });
+    render();
+  });
+}
+
+/** Common department names as suggestions; students can type anything. */
+export function fillDepartments(datalist) {
+  const names = ['CSE', 'EEE', 'Data Science', 'BBA', 'Economics', 'Civil Engineering', 'English', 'Pharmacy', 'Media Studies'];
+  datalist.innerHTML = names.map((name) => `<option value="${esc(name)}"></option>`).join('');
+}
+
 /** Show a field-level error message under an input. */
 export function setFieldError(input, message) {
   const field = input.closest('.field');

@@ -25,10 +25,10 @@
 
         <form class="form" id="login-form" novalidate>
           <div class="field">
-            <label class="label" for="studentId">Student ID</label>
+            <label class="label" for="email">University email</label>
             <div class="input-wrap">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/></svg>
-              <input class="input" id="studentId" name="studentId" autocomplete="username" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="e.g. 011221045" required />
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              <input class="input" id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="name@bscse.uiu.ac.bd" required />
             </div>
           </div>
           <div class="field">
@@ -44,6 +44,7 @@
         </form>
 
         <p class="auth-switch">New to ProjectMate? <a href="/register">Create an account</a></p>
+        <p class="auth-switch">Used to log in with your Student ID? <a href="/register">Add your UIU email</a> to keep your account.</p>
       </section>
     </main>
     <footer id="app-footer"></footer>
