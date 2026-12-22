@@ -11,7 +11,7 @@ const { createApp } = require('./src/app');
 const { runMigrations, runSeed } = require('./src/db/migrate');
 const { query, closePool } = require('./src/db/pool');
 const { createSupabaseStorage } = require('./src/services/storage');
-const { createBrevoMailer, createConsoleMailer } = require('./src/services/mailer');
+const { createGmailMailer, createBrevoMailer, createConsoleMailer } = require('./src/services/mailer');
 const { startExpiryJob, stopExpiryJob } = require('./src/services/requests');
 
 // Keep a reference to express in the entrypoint so Vercel detects the Express framework.
@@ -25,11 +25,12 @@ function buildApp() {
   }
   // Without email settings, development prints codes here; a deployed site refuses to create them.
   const deployed = config.isProduction || Boolean(process.env.VERCEL);
-  const mailer = createBrevoMailer(config) || (deployed ? null : createConsoleMailer());
-  if (!config.brevoApiKey || !config.emailFrom) {
+  const emailer = createGmailMailer(config) || createBrevoMailer(config);
+  const mailer = emailer || (deployed ? null : createConsoleMailer());
+  if (!emailer) {
     console.warn(
       deployed
-        ? '[mailer] BREVO_API_KEY or EMAIL_FROM is missing — sign-up and password reset are disabled.'
+        ? '[mailer] EMAIL_FROM and GMAIL_APP_PASSWORD (or BREVO_API_KEY) are not set — sign-up and password reset are disabled.'
         : '[mailer] Email is not configured — codes will be printed here instead of emailed.'
     );
   }

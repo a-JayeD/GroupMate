@@ -1,9 +1,12 @@
 /**
  * Outgoing email: sign-up and password reset codes.
  *
- * Uses Brevo's HTTPS API rather than SMTP, because some hosts (such as Render's
- * free plan) block outbound SMTP ports.
+ * Gmail needs no domain of your own but uses SMTP, which some hosts (such as
+ * Render's free plan) block. Brevo uses HTTPS and works anywhere, but needs a
+ * domain you own. Gmail is used when both are configured.
  */
+const nodemailer = require('nodemailer');
+
 const API_URL = 'https://api.brevo.com/v3/smtp/email';
 const TIMEOUT_MS = 10_000;
 
@@ -34,7 +37,35 @@ function codeMessage({ label, subject, ignore }, code, minutes) {
   };
 }
 
-/** Sends real email. Returns null when email is not configured. */
+function codeMailer(send) {
+  return {
+    sendVerificationCode: (email, code, minutes) => send(email, codeMessage(PURPOSES.signup, code, minutes)),
+    sendPasswordResetCode: (email, code, minutes) => send(email, codeMessage(PURPOSES.reset, code, minutes)),
+  };
+}
+
+/** Sends from a Gmail account. Returns null when it is not configured. `server` is only overridden in tests. */
+function createGmailMailer({ gmailAppPassword, emailFrom, emailFromName }, server = { host: 'smtp.gmail.com', port: 465, secure: true }) {
+  if (!gmailAppPassword || !emailFrom) return null;
+  const transport = nodemailer.createTransport({
+    ...server,
+    auth: { user: emailFrom, pass: gmailAppPassword },
+    connectionTimeout: TIMEOUT_MS,
+    greetingTimeout: TIMEOUT_MS,
+    socketTimeout: TIMEOUT_MS,
+  });
+  return codeMailer((email, { subject, textContent, htmlContent }) =>
+    transport.sendMail({
+      from: { name: emailFromName, address: emailFrom },
+      to: email,
+      subject,
+      text: textContent,
+      html: htmlContent,
+    })
+  );
+}
+
+/** Sends through Brevo. Returns null when it is not configured. */
 function createBrevoMailer({ brevoApiKey, emailFrom, emailFromName }) {
   if (!brevoApiKey || !emailFrom) return null;
   async function send(email, message) {
@@ -49,10 +80,7 @@ function createBrevoMailer({ brevoApiKey, emailFrom, emailFromName }) {
       throw new Error(`Brevo responded ${response.status}: ${detail.slice(0, 300)}`);
     }
   }
-  return {
-    sendVerificationCode: (email, code, minutes) => send(email, codeMessage(PURPOSES.signup, code, minutes)),
-    sendPasswordResetCode: (email, code, minutes) => send(email, codeMessage(PURPOSES.reset, code, minutes)),
-  };
+  return codeMailer(send);
 }
 
 /** Local development without an email provider: print the code in the terminal. */
@@ -67,4 +95,4 @@ function createConsoleMailer() {
   };
 }
 
-module.exports = { createBrevoMailer, createConsoleMailer };
+module.exports = { createGmailMailer, createBrevoMailer, createConsoleMailer };

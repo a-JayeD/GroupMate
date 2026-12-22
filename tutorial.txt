@@ -238,15 +238,20 @@ JPG / PNG / WebP কিনা।
    SUPABASE_SERVICE_ROLE_KEY = eyJhbGciOi... (অনেক লম্বা)
    SUPABASE_STORAGE_BUCKET   = profile-pictures
 
----- ৫.২ Verification email এর জন্য Brevo ----
+---- ৫.২ Verification email এর জন্য Gmail ----
 নতুন account খোলার সময় student এর UIU email এ ৬ সংখ্যার code যায়।
-এই email পাঠাতে Brevo লাগে (free plan এ দিনে ৩০০ email)।
+এই email একটা Gmail account থেকে যায় (দিনে প্রায় ৫০০ email)। নিজের
+domain লাগে না।
 
-  ১. https://www.brevo.com এ account খুলুন।
-  ২. Senders, Domains & Dedicated IPs -> Senders এ যে address থেকে code
-     যাবে সেটা যোগ করে verify করুন। এটাই EMAIL_FROM।
-  ৩. SMTP & API -> API Keys থেকে নতুন key বানান। এটাই BREVO_API_KEY।
-     এটাও service_role key এর মতো গোপন রাখুন।
+  ১. যে Gmail থেকে code যাবে সেটা ঠিক করুন (project এর জন্য আলাদা
+     account হলে ভালো)। এটাই EMAIL_FROM।
+  ২. ওই Google account এ 2-Step Verification চালু করুন।
+  ৩. https://myaccount.google.com/apppasswords থেকে app password বানান।
+     এটাই GMAIL_APP_PASSWORD। এটা গোপন রাখুন।
+
+নোট: Render এর free plan Gmail (SMTP) block করে। সেখানে Brevo
+(https://www.brevo.com) এর BREVO_API_KEY দিন — তার জন্য নিজের domain
+লাগবে। Vercel এ Gmail কাজ করে।
 
 
 =====================================================================
@@ -300,7 +305,7 @@ quote দেবেন না):
 
 নোট: Local এ SUPABASE_URL আর SUPABASE_SERVICE_ROLE_KEY না দিলেও app
 চলবে, শুধু profile picture upload কাজ করবে না।
-BREVO_API_KEY না দিলে code টা email এ না গিয়ে terminal এ দেখাবে।
+GMAIL_APP_PASSWORD না দিলে code টা email এ না গিয়ে terminal এ দেখাবে।
 
 ---- ৬.৬ Server চালু ----
 
@@ -443,8 +448,8 @@ https://render.com এ "Get Started" -> "GitHub" দিয়ে sign up কর�
    SUPABASE_URL                 https://xxxx.supabase.co
    SUPABASE_SERVICE_ROLE_KEY    (ধাপ ৫ এর service_role key)
    SUPABASE_STORAGE_BUCKET      profile-pictures
-   BREVO_API_KEY                (ধাপ ৫.২ এর API key)
-   EMAIL_FROM                   (ধাপ ৫.২ এ verify করা sender email)
+   BREVO_API_KEY                (ধাপ ৫.২ এর নোট দেখুন)
+   EMAIL_FROM                   (যে address থেকে code যাবে)
    GITHUB_REPO_URL              https://github.com/<your-username>/projectmate
                                 (optional — না দিলে footer link লুকানো থাকবে)
 
@@ -644,11 +649,11 @@ Local এ হলে terminal এর error message পড়ুন।
 -------------------------------------------------------------------
 সমস্যা: Verification code email আসছে না
 সমাধান: Spam folder দেখুন। Render এর Logs এ [mailer] লেখা line এ কারণ
-        থাকবে। BREVO_API_KEY ঠিক আছে কিনা, EMAIL_FROM Brevo তে verify
-        করা কিনা, এবং দিনের ৩০০ email শেষ কিনা দেখুন।
+        থাকবে। GMAIL_APP_PASSWORD ঠিক আছে কিনা এবং সেটা EMAIL_FROM এর
+        account থেকেই বানানো কিনা দেখুন।
 -------------------------------------------------------------------
 সমস্যা: "Email is not configured on this server yet"
-সমাধান: Hosting এর Environment এ BREVO_API_KEY আর EMAIL_FROM দিন, তারপর
+সমাধান: Hosting এর Environment এ EMAIL_FROM আর GMAIL_APP_PASSWORD দিন, তারপর
         আবার deploy (redeploy) করুন।
 -------------------------------------------------------------------
 সমস্যা: Password ভুলে গেছি
@@ -733,7 +738,8 @@ SESSION_MAX_AGE_DAYS        না               7                  Login কত
 SUPABASE_URL                production এ হ্যাঁ —                  Supabase project URL
 SUPABASE_SERVICE_ROLE_KEY   production এ হ্যাঁ —                  ছবি upload এর secret key
 SUPABASE_STORAGE_BUCKET     না               profile-pictures   ছবির bucket এর নাম
-BREVO_API_KEY               email এর জন্য     —                  Verification code পাঠানোর key
+GMAIL_APP_PASSWORD          email এর জন্য     —                  EMAIL_FROM Gmail এর app password
+BREVO_API_KEY               Gmail এর বদলে     —                  Brevo দিয়ে code পাঠানোর key
 EMAIL_FROM                  email এর জন্য     —                  যে address থেকে code যাবে
 EMAIL_FROM_NAME             না               ProjectMate        Sender এর নাম
 MAX_UPLOAD_MB               না               2                  ছবির সর্বোচ্চ size (MB)

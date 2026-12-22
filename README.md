@@ -48,7 +48,7 @@ ProjectMate helps university students find project groups for their courses — 
 | Frontend | HTML5, CSS3, vanilla JavaScript (ES modules), Fetch API, inline Lucide icons   |
 | Backend  | Node.js (≥ 20), Express 5, REST API                                            |
 | Database | Supabase PostgreSQL (`pg`), sessions stored in Postgres (`connect-pg-simple`)  |
-| Email    | Brevo HTTPS API for verification codes (Render's free plan blocks SMTP)         |
+| Email    | Gmail through Nodemailer, or Brevo's HTTPS API, for sign-up and reset codes     |
 | Files    | Supabase Storage for profile pictures (`@supabase/supabase-js`, `multer`)      |
 | Security | `bcrypt`, `express-session`, `helmet`, `express-rate-limit`                    |
 | Hosting  | One Render web service serving both the API and the frontend                  |
@@ -177,7 +177,7 @@ cp .env.example .env
 #    - DATABASE_SSL=true for Supabase, false for local Postgres
 #    - SESSION_SECRET: any long random string
 #    - SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY: optional locally (needed for photo uploads)
-#    - BREVO_API_KEY / EMAIL_FROM: optional locally (without them, codes are printed in the terminal)
+#    - EMAIL_FROM / GMAIL_APP_PASSWORD: optional locally (without them, codes are printed in the terminal)
 
 # 3. Start the app (auto-applies migrations; seeds an empty database)
 npm run dev        # restarts on file changes
@@ -255,11 +255,13 @@ The server also checks every upload: maximum 2 MB, and the file's actual bytes m
 
 ## Email setup
 
-Sign-up and password reset codes are sent through [Brevo](https://www.brevo.com). Its free plan allows 300 emails per day.
+Sign-up and password reset codes are sent from a Gmail account. No domain is needed, and Gmail allows about 500 emails per day.
 
-1. Create a Brevo account.
-2. Under **Senders, Domains & Dedicated IPs → Senders**, add the address codes should come from and confirm it. This is your `EMAIL_FROM`. If you own a domain, authenticate it there too, so codes are less likely to land in spam.
-3. Under **SMTP & API → API Keys**, generate a key. This is your `BREVO_API_KEY`. Treat it like a password.
+1. Choose the Gmail account codes should come from. A separate account for the project is safest. Its address is your `EMAIL_FROM`.
+2. In that Google account, turn on **2-Step Verification**.
+3. Create an [app password](https://myaccount.google.com/apppasswords). This is your `GMAIL_APP_PASSWORD`. Treat it like a password.
+
+**Alternative: Brevo.** Use this if you own a domain, or if your host blocks SMTP (Render's free plan does). Authenticate your domain in [Brevo](https://www.brevo.com), set `EMAIL_FROM` to an address on it, and set `BREVO_API_KEY` instead of `GMAIL_APP_PASSWORD`. If both are set, Gmail is used.
 
 Before announcing the site, sign up once with a real UIU address and check that the code arrives in the inbox.
 
@@ -345,8 +347,8 @@ Under **Environment → Add Environment Variable**, add:
 | `SUPABASE_URL`              | your project URL                                          |
 | `SUPABASE_SERVICE_ROLE_KEY` | your service-role key                                     |
 | `SUPABASE_STORAGE_BUCKET`   | `profile-pictures`                                        |
-| `BREVO_API_KEY`             | your Brevo API key                                        |
-| `EMAIL_FROM`                | the sender address you verified in Brevo                  |
+| `BREVO_API_KEY`             | your Brevo API key (Render's free plan blocks Gmail)      |
+| `EMAIL_FROM`                | the address codes are sent from                           |
 | `GITHUB_REPO_URL`           | `https://github.com/<your-username>/projectmate` (optional) |
 
 Generate a session secret with:
@@ -392,14 +394,15 @@ See [Troubleshooting](#troubleshooting). The **Logs** tab shows startup errors. 
 | `SUPABASE_SERVICE_ROLE_KEY` | for photos        | —                  | Server-only key used to upload profile pictures.                     |
 | `SUPABASE_STORAGE_BUCKET`   | no                | `profile-pictures` | Public bucket for profile pictures.                                  |
 | `MAX_UPLOAD_MB`             | no                | `2`                | Max profile picture size.                                            |
-| `BREVO_API_KEY`             | for email         | —                  | Sends codes. If empty: printed locally, sign-up and reset disabled in production. |
-| `EMAIL_FROM`                | for email         | —                  | Sender address, verified in Brevo.                                   |
+| `GMAIL_APP_PASSWORD`        | for email         | —                  | Sends codes from the Gmail account in `EMAIL_FROM`.                  |
+| `BREVO_API_KEY`             | instead of Gmail  | —                  | Sends codes through Brevo. Needs a domain you own.                   |
+| `EMAIL_FROM`                | for email         | —                  | Sender address. If email is not set up: codes are printed locally, sign-up and reset are disabled in production. |
 | `EMAIL_FROM_NAME`           | no                | `ProjectMate`      | Sender name shown in the inbox.                                      |
 | `GITHUB_REPO_URL`           | no                | —                  | Shows "Star this project on GitHub" in the footer; hidden if empty.  |
 | `REPORT_THRESHOLD`          | no                | `3`                | Unique reports that auto-archive a group.                            |
 | `INVITATION_EXPIRY_HOURS`   | no                | `48`               | Hours a student has to accept an invitation.                         |
 
-The server refuses to start in production without `DATABASE_URL` and a 32+ character `SESSION_SECRET`, and it prints exactly what is missing. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, photo uploads are disabled. Without `BREVO_API_KEY` and `EMAIL_FROM` it starts, but nobody can sign up or reset a password. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
+The server refuses to start in production without `DATABASE_URL` and a 32+ character `SESSION_SECRET`, and it prints exactly what is missing. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, photo uploads are disabled. Without `EMAIL_FROM` and `GMAIL_APP_PASSWORD` (or `BREVO_API_KEY`) it starts, but nobody can sign up or reset a password. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
 
 ## Testing
 
@@ -499,9 +502,9 @@ All endpoints return JSON. Errors look like `{ "error": "Friendly message", "cod
 | `Max client connections reached` / `too many connections`   | Lower `DATABASE_POOL_MAX` (e.g. `3`), especially when running locally and on Render at the same time.                                       |
 | Logged out immediately after logging in on Render           | Make sure `NODE_ENV=production` and that you open the `https://` URL (secure cookies need HTTPS).                                           |
 | "Profile picture uploads are not configured"                | Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.                                                                                         |
-| "Email is not configured on this server yet"                | Set `BREVO_API_KEY` and `EMAIL_FROM`, then redeploy.                                                                                        |
-| "We could not send the email right now"                     | See the `[mailer]` line in the logs. Usually a wrong `BREVO_API_KEY`, an unverified `EMAIL_FROM`, or an IP blocked by Brevo's security settings. |
-| Codes don't arrive                                          | Check spam and Brevo's transactional logs. The free plan stops at 300 emails per day.                                                       |
+| "Email is not configured on this server yet"                | Set `EMAIL_FROM` and `GMAIL_APP_PASSWORD`, then redeploy.                                                                                    |
+| "We could not send the email right now"                     | See the `[mailer]` line in the logs. Usually a wrong `GMAIL_APP_PASSWORD`, or one made for a different account than `EMAIL_FROM`.           |
+| Codes don't arrive                                          | Check spam, and the Sent folder of the Gmail account. Gmail stops at about 500 emails per day.                                              |
 | Photo uploads fail with a storage error                     | The bucket name must match `SUPABASE_STORAGE_BUCKET`, and the bucket must be **Public**.                                                    |
 | First request after a while is slow                         | Render's free instances sleep when idle and take a moment to wake up. A paid instance avoids this.                                          |
 | No courses in the dropdown                                  | Seed data missing: run `npm run db:seed` or paste `supabase/seed.sql` into the SQL editor. Check that `active_status` is `true`.             |
