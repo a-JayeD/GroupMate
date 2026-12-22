@@ -50,7 +50,7 @@ describe('Automatic Student ID matching', () => {
 
   test('membership restrictions apply to the linked account', async () => {
     const nabila = h.request.agent(app);
-    await nabila.post('/api/auth/login').send({ studentId: '011223050', password: h.PASSWORD });
+    await nabila.post('/api/auth/login').send({ email: h.emailFor('011223050'), password: h.PASSWORD });
     const otherCreator = await h.registerStudent(app, '011223002');
     const other = await h.createGroup(otherCreator, { groupName: 'Other', courseId: cat.dbms.id, termId: cat.fall.id });
     const res = await nabila.post(`/api/groups/${other}/request`).send({});
@@ -83,7 +83,7 @@ describe('Automatic Student ID matching', () => {
 
   test('a manually linked member can leave the group', async () => {
     const ehsan = h.request.agent(app);
-    await ehsan.post('/api/auth/login').send({ studentId: '011223060', password: h.PASSWORD });
+    await ehsan.post('/api/auth/login').send({ email: h.emailFor('011223060'), password: h.PASSWORD });
     const myGroups = (await ehsan.get('/api/my-groups')).body.groups;
     const res = await ehsan.post(`/api/groups/${myGroups[0].id}/leave`);
     assert.equal(res.status, 200);

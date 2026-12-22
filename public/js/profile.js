@@ -1,10 +1,10 @@
 /**
- * Profile completion (after registration) and profile settings.
+ * Profile completion (accounts from before sign-up asked for these details) and profile settings.
  * Both pages use the same form; `data-mode` decides what happens after saving.
  */
 import { api, getPublicConfig } from './api.js';
 import { initPage, logout, updateUserAvatar } from './app.js';
-import { $, avatar, esc, firstName, flash, formatDate, safeNext, setFieldError, showFormError, toast, withLoading } from './ui.js';
+import { $, avatar, fillDepartments, firstName, flash, formatDate, safeNext, setFieldError, showFormError, toast, withLoading } from './ui.js';
 
 const form = $('#profile-form');
 const mode = form.dataset.mode; // 'complete' | 'settings'
@@ -12,9 +12,7 @@ const errorBox = $('#form-error');
 const pictureInput = $('#picture-input');
 const preview = $('[data-avatar-preview]');
 
-// Common department names as suggestions; students can type anything.
-const DEPARTMENTS = ['CSE', 'EEE', 'Data Science', 'BBA', 'Economics', 'Civil Engineering', 'English', 'Pharmacy', 'Media Studies'];
-$('#departments').innerHTML = DEPARTMENTS.map((d) => `<option value="${esc(d)}"></option>`).join('');
+fillDepartments($('#departments'));
 
 let user;
 let maxUploadMb = 2;
@@ -25,6 +23,7 @@ function renderUser() {
     $('[data-display-name]').textContent = user.fullName || 'Your profile';
     $('[data-student-id]').textContent = user.studentId;
     $('#studentIdField').value = user.studentId;
+    $('#emailField').value = user.email || 'Not added yet';
     $('[data-member-since]').textContent = `Member since ${formatDate(user.createdAt)}`;
     $('[data-remove-picture]').hidden = !user.profilePictureUrl;
     updateUserAvatar(user);

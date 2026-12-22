@@ -4,14 +4,14 @@
 const bcrypt = require('bcrypt');
 const { config } = require('../config');
 const { query, withTransaction } = require('../db/pool');
-const { badRequest, conflict, unauthorized } = require('../utils/httpError');
+const { badRequest, unauthorized } = require('../utils/httpError');
 const v = require('../utils/validation');
-const { linkMembershipsToAccount, UNIQUE_VIOLATION } = require('./membership');
+const { linkMembershipsToAccount } = require('./membership');
 
-// Used to keep login timing similar whether or not the Student ID exists.
+// Used to keep login timing similar whether or not the email exists.
 const DUMMY_HASH = bcrypt.hashSync('projectmate-timing-guard', 4);
 
-const STUDENT_COLUMNS = 'id, student_id, full_name, department, batch, profile_picture_url, created_at';
+const STUDENT_COLUMNS = 'id, student_id, email, full_name, department, batch, profile_picture_url, created_at';
 
 /** The shape sent to the browser. Never includes the password hash. */
 function toPublicUser(row) {
@@ -19,6 +19,7 @@ function toPublicUser(row) {
   return {
     id: row.id,
     studentId: row.student_id,
+    email: row.email,
     fullName: row.full_name,
     department: row.department,
     batch: row.batch,
@@ -44,57 +45,34 @@ async function findById(id) {
   return rows[0] || null;
 }
 
-async function register({ studentId, password, confirmPassword }) {
-  const sid = v.studentId(studentId);
-  validatePassword(password);
-  if (password !== confirmPassword) throw badRequest('Passwords do not match.');
-
-  const existing = await query('SELECT 1 FROM students WHERE student_id = $1', [sid]);
-  if (existing.rowCount) throw conflict('An account with this Student ID already exists. Try logging in instead.', 'STUDENT_ID_TAKEN');
-
-  const passwordHash = await bcrypt.hash(password, config.bcryptRounds);
-
-  try {
-    return await withTransaction(async (client) => {
-      const { rows } = await client.query(
-        `INSERT INTO students (student_id, password_hash) VALUES ($1, $2) RETURNING ${STUDENT_COLUMNS}`,
-        [sid, passwordHash]
-      );
-      const student = rows[0];
-      // Automatic Student ID matching: link groups where a creator already added this ID.
-      const linked = await linkMembershipsToAccount(client, student.id, sid);
-      return { user: student, linkedGroups: linked.length };
-    });
-  } catch (err) {
-    if (err.code === UNIQUE_VIOLATION) {
-      throw conflict('An account with this Student ID already exists. Try logging in instead.', 'STUDENT_ID_TAKEN');
-    }
-    throw err;
+async function login({ email, password }) {
+  const address = v.normalizeEmail(email);
+  if (!address || typeof password !== 'string' || !password) {
+    throw badRequest('Please enter your university email and password.');
   }
-}
-
-async function login({ studentId, password }) {
-  const sid = v.normalizeStudentId(studentId);
-  if (!sid || typeof password !== 'string' || !password) {
-    throw badRequest('Please enter your Student ID and password.');
-  }
-  const { rows } = await query(`SELECT ${STUDENT_COLUMNS}, password_hash FROM students WHERE student_id = $1`, [sid]);
+  const { rows } = await query(`SELECT ${STUDENT_COLUMNS}, password_hash FROM students WHERE email = $1`, [address]);
   const student = rows[0];
   const ok = await bcrypt.compare(password, student ? student.password_hash : DUMMY_HASH);
-  if (!student || !ok) throw unauthorized('Incorrect Student ID or password.');
+  if (!student || !ok) throw unauthorized('Incorrect email or password.');
 
   // Safety net for the matching feature: link any membership added while the
   // account already existed but the creator's transaction raced registration.
-  await withTransaction((client) => linkMembershipsToAccount(client, student.id, sid));
+  await withTransaction((client) => linkMembershipsToAccount(client, student.id, student.student_id));
 
   delete student.password_hash;
   return student;
 }
 
+function parseProfile(body) {
+  return {
+    fullName: v.requiredText(body.fullName, 'Full name', { min: 2, max: 100 }),
+    department: v.requiredText(body.department, 'Department', { min: 2, max: 100 }),
+    batch: v.requiredText(body.batch, 'Batch', { min: 1, max: 30 }),
+  };
+}
+
 async function updateProfile(userId, body) {
-  const fullName = v.requiredText(body.fullName, 'Full name', { min: 2, max: 100 });
-  const department = v.requiredText(body.department, 'Department', { min: 2, max: 100 });
-  const batch = v.requiredText(body.batch, 'Batch', { min: 1, max: 30 });
+  const { fullName, department, batch } = parseProfile(body);
   const { rows } = await query(
     `UPDATE students SET full_name = $2, department = $3, batch = $4 WHERE id = $1 RETURNING ${STUDENT_COLUMNS}`,
     [userId, fullName, department, batch]
@@ -110,4 +88,13 @@ async function setProfilePicture(userId, url) {
   return rows[0];
 }
 
-module.exports = { toPublicUser, findById, register, login, updateProfile, setProfilePicture };
+module.exports = {
+  STUDENT_COLUMNS,
+  toPublicUser,
+  validatePassword,
+  parseProfile,
+  findById,
+  login,
+  updateProfile,
+  setProfilePicture,
+};

@@ -21,6 +21,26 @@ function studentId(value, label = 'Student ID') {
   return id;
 }
 
+function normalizeEmail(value) {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * University addresses only: the domain must end with ".uiu.ac.bd"
+ * (e.g. name@bscse.uiu.ac.bd). "+" aliases are refused, because one inbox
+ * could otherwise be used for any number of accounts.
+ */
+function universityEmail(value) {
+  const email = normalizeEmail(value);
+  if (!email) throw badRequest('University email is required.');
+  if (email.length > 254 || !/^[a-z0-9._-]+@([a-z0-9-]+\.)+uiu\.ac\.bd$/.test(email)) {
+    throw badRequest('Use your UIU email address. It must end with .uiu.ac.bd, e.g. name@bscse.uiu.ac.bd.', 'EMAIL_NOT_ALLOWED');
+  }
+  return email;
+}
+
 /** Collapse internal whitespace and trim. */
 function cleanText(value) {
   return String(value ?? '')
@@ -92,6 +112,8 @@ function importance(value) {
 module.exports = {
   normalizeStudentId,
   studentId,
+  normalizeEmail,
+  universityEmail,
   cleanText,
   requiredText,
   optionalText,

@@ -147,7 +147,7 @@ describe('Privacy and security', () => {
   test('uploads respond clearly when storage is not configured', async () => {
     const plainApp = h.makeApp();
     const agent = h.request.agent(plainApp);
-    await agent.post('/api/auth/login').send({ studentId: '011226001', password: h.PASSWORD });
+    await agent.post('/api/auth/login').send({ email: h.emailFor('011226001'), password: h.PASSWORD });
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
     const res = await agent.post('/api/profile/picture').attach('picture', png, { filename: 'me.png', contentType: 'image/png' });
     assert.equal(res.status, 503);

@@ -13,12 +13,13 @@ const { getPool, query } = require('./db/pool');
 const { requireAuth, requireProfile } = require('./middleware/auth');
 const { apiLimiter, sameOriginOnly } = require('./middleware/security');
 const { apiNotFound, errorHandler } = require('./middleware/errors');
-const authRoutes = require('./routes/auth');
+const { createAuthRouter } = require('./routes/auth');
 const { createProfileRouter } = require('./routes/profile');
 const catalogRoutes = require('./routes/catalog');
 const groupRoutes = require('./routes/groups');
 const requestRoutes = require('./routes/requests');
 const notificationRoutes = require('./routes/notifications');
+const { createConsoleMailer } = require('./services/mailer');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
@@ -35,7 +36,7 @@ const PROTECTED_PAGES = new Set([
 ]);
 const GUEST_PAGES = new Set(['/login', '/register']);
 
-function createApp({ storage = null } = {}) {
+function createApp({ storage = null, mailer = createConsoleMailer() } = {}) {
   const app = express();
 
   // Render (and most hosts) sit behind a proxy: needed for secure cookies and correct client IPs.
@@ -100,7 +101,7 @@ function createApp({ storage = null } = {}) {
     res.json({ status: 'ok' });
   });
   app.get('/api/config', (req, res) => res.json(publicConfig()));
-  app.use('/api/auth', authRoutes);
+  app.use('/api/auth', createAuthRouter({ mailer }));
 
   // Everything below requires a logged-in student.
   app.use('/api', requireAuth);

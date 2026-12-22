@@ -3,6 +3,7 @@
  * (supertest) and to a real PostgreSQL database.
  */
 const assert = require('node:assert/strict');
+const bcrypt = require('bcrypt');
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { query, closePool } = require('../src/db/pool');
@@ -13,25 +14,53 @@ const PASSWORD = 'password123';
 /** Wipe all data and reload reference data. */
 async function resetDatabase() {
   await runMigrations({ log: () => {} });
-  await query(`TRUNCATE notifications, group_reports, join_requests, group_faculties, group_supervisors,
+  await query(`TRUNCATE notifications, group_reports, join_requests, pending_signups, group_faculties, group_supervisors,
                         group_members, groups, students, session, supervisors, faculties, academic_terms, courses
                RESTART IDENTITY CASCADE`);
   await runSeed({ log: () => {} });
 }
 
+/** Codes "emailed" during tests: address -> latest code. */
+const inbox = new Map();
+const fakeMailer = {
+  async sendVerificationCode(email, code) {
+    inbox.set(email, code);
+  },
+};
+
 function makeApp(options) {
-  return createApp(options);
+  return createApp({ mailer: fakeMailer, ...options });
 }
 
-/** Register a student, complete their profile and return a logged-in agent. */
-async function registerStudent(app, studentId, { name, department = 'CSE', batch = '221', completeProfile = true } = {}) {
+/** The address registerStudent() uses for a Student ID. */
+const emailFor = (studentId) => `s${studentId}@bscse.uiu.ac.bd`;
+
+/** Sign-up steps 1 and 2: returns an agent whose email is verified but who has no account yet. */
+async function verifyEmail(app, email, password = PASSWORD) {
   const agent = request.agent(app);
-  const res = await agent.post('/api/auth/register').send({ studentId, password: PASSWORD, confirmPassword: PASSWORD });
+  const start = await agent.post('/api/auth/signup/start').send({ email, password, confirmPassword: password });
+  assert.equal(start.status, 201, `start ${email}: ${JSON.stringify(start.body)}`);
+  const verified = await agent.post('/api/auth/signup/verify').send({ code: inbox.get(email) });
+  assert.equal(verified.status, 200, `verify ${email}: ${JSON.stringify(verified.body)}`);
+  return agent;
+}
+
+/** An account from before email verification: Student ID and password only. */
+async function insertOldAccount(studentId, password = PASSWORD) {
+  const { rows } = await query('INSERT INTO students (student_id, password_hash) VALUES ($1, $2) RETURNING id', [
+    studentId,
+    await bcrypt.hash(password, 4),
+  ]);
+  return rows[0].id;
+}
+
+/** Sign a student up through the real flow and return a logged-in agent. */
+async function registerStudent(app, studentId, { name, department = 'CSE', batch = '221' } = {}) {
+  const agent = await verifyEmail(app, emailFor(studentId));
+  const res = await agent
+    .post('/api/auth/signup/complete')
+    .send({ studentId, fullName: name || `Student ${studentId}`, department, batch });
   assert.equal(res.status, 201, `register ${studentId}: ${JSON.stringify(res.body)}`);
-  if (completeProfile) {
-    const profile = await agent.put('/api/profile').send({ fullName: name || `Student ${studentId}`, department, batch });
-    assert.equal(profile.status, 200, JSON.stringify(profile.body));
-  }
   agent.user = res.body.user;
   agent.linkedGroups = res.body.linkedGroups;
   return agent;
@@ -98,6 +127,10 @@ module.exports = {
   PASSWORD,
   resetDatabase,
   makeApp,
+  inbox,
+  emailFor,
+  verifyEmail,
+  insertOldAccount,
   registerStudent,
   getCatalog,
   createGroup,

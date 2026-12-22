@@ -1661,6 +1661,40 @@
   font-weight: 650;
 }
 
+/* Sign-up progress: Email -> Verify -> Details */
+.signup-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.signup-steps li {
+  padding-top: 8px;
+  border-top: 3px solid var(--glass-hairline);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.signup-steps li.is-done {
+  border-top-color: var(--accent);
+}
+
+.signup-steps li[aria-current='step'] {
+  border-top-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.code-input {
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
 .disclaimer {
   display: flex;
   gap: 10px;
