@@ -60,6 +60,8 @@ const config = {
   maxUploadBytes: toInt(env.MAX_UPLOAD_MB, 2) * 1024 * 1024,
 
   // Email (sign-up and password reset codes)
+  // Google shows app passwords in groups of four; the spaces are not part of it.
+  gmailAppPassword: (env.GMAIL_APP_PASSWORD || '').replace(/\s/g, ''),
   brevoApiKey: env.BREVO_API_KEY || '',
   emailFrom: env.EMAIL_FROM || '',
   emailFromName: env.EMAIL_FROM_NAME || 'ProjectMate',
