@@ -88,7 +88,7 @@ projectmate/
 │   └── assets/                # logo.svg, footer photos (see public/assets/README.md)
 ├── supabase/
 │   ├── migrations/            # 001_initial_schema.sql, 002_email_verification.sql,
-│   │                          # 003_password_reset.sql
+│   │                          # 003_password_reset.sql, 004_app_role_policies.sql
 │   └── seed.sql
 ├── tests/                     # Automated API + concurrency tests
 ├── .env.example
@@ -222,7 +222,7 @@ Pick **one** option:
 
 - **Automatic (recommended):** do nothing. Each time the server starts it applies pending migrations, and it loads `seed.sql` the first time, when the `courses` table is empty.
 - **From your computer:** set `DATABASE_URL` in `.env`, then run `npm run db:seed`.
-- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `002_email_verification.sql`, `003_password_reset.sql` and `supabase/seed.sql`. All files are idempotent, so running them again is harmless.
+- **SQL Editor:** in Supabase open **SQL Editor → New query**, paste the contents of `supabase/migrations/001_initial_schema.sql`, click **Run**, then do the same with `002_email_verification.sql`, `003_password_reset.sql`, `004_app_role_policies.sql` and `supabase/seed.sql`. All files are idempotent, so running them again is harmless.
 
 The migration enables **Row Level Security** on every table with no policies. That blocks access through Supabase's public REST API keys. Only the Node.js server, which connects as the table owner, can read or write data.
 
@@ -265,7 +265,12 @@ Before announcing the site, sign up once with a real UIU address and check that 
 
 ## Vercel deployment
 
-The project also runs on Vercel, which redeploys on every push to `main`. Set the same values as in [Render deployment](#render-deployment) under **Settings → Environment Variables**, then redeploy: a running deployment does not pick up changed variables.
+The live site runs on Vercel, which redeploys on every push to `main`. `vercel.json` sets the region and bundles the pages with the server.
+
+- **Environment variables:** set the values from [Render deployment](#render-deployment) under **Settings → Environment Variables**, then redeploy. A running deployment does not pick up changed variables. Without `SUPABASE_SERVICE_ROLE_KEY`, only photo uploads are disabled.
+- **Migrations do not run on Vercel.** Before merging a change that adds a file to `supabase/migrations/`, run that file in Supabase's SQL Editor.
+- **Database user:** the live site connects as `groupmate_app`, which can read and write rows but cannot change tables. Every new table needs a `groupmate_app_all` policy; see `004_app_role_policies.sql`.
+- **Expired invitations** free their seat straight away, but the background job that notifies people about them does not run on Vercel.
 
 ## GitHub setup
 
@@ -383,8 +388,8 @@ See [Troubleshooting](#troubleshooting). The **Logs** tab shows startup errors. 
 | `DATABASE_POOL_MAX`         | no                | `5`                | Max DB connections held by the server.                               |
 | `SESSION_SECRET`            | **yes in prod**   | dev-only value     | Signs session cookies. 32+ random characters.                        |
 | `SESSION_MAX_AGE_DAYS`      | no                | `7`                | How long a login lasts.                                              |
-| `SUPABASE_URL`              | **yes in prod**   | —                  | Supabase project URL (Storage).                                      |
-| `SUPABASE_SERVICE_ROLE_KEY` | **yes in prod**   | —                  | Server-only key used to upload profile pictures.                     |
+| `SUPABASE_URL`              | for photos        | —                  | Supabase project URL (Storage).                                      |
+| `SUPABASE_SERVICE_ROLE_KEY` | for photos        | —                  | Server-only key used to upload profile pictures.                     |
 | `SUPABASE_STORAGE_BUCKET`   | no                | `profile-pictures` | Public bucket for profile pictures.                                  |
 | `MAX_UPLOAD_MB`             | no                | `2`                | Max profile picture size.                                            |
 | `BREVO_API_KEY`             | for email         | —                  | Sends codes. If empty: printed locally, sign-up and reset disabled in production. |
@@ -394,7 +399,7 @@ See [Troubleshooting](#troubleshooting). The **Logs** tab shows startup errors. 
 | `REPORT_THRESHOLD`          | no                | `3`                | Unique reports that auto-archive a group.                            |
 | `INVITATION_EXPIRY_HOURS`   | no                | `48`               | Hours a student has to accept an invitation.                         |
 
-The server refuses to start in production without `DATABASE_URL`, a 32+ character `SESSION_SECRET`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and it prints exactly what is missing. Without `BREVO_API_KEY` and `EMAIL_FROM` it starts, but nobody can sign up or reset a password. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
+The server refuses to start in production without `DATABASE_URL` and a 32+ character `SESSION_SECRET`, and it prints exactly what is missing. Without `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, photo uploads are disabled. Without `BREVO_API_KEY` and `EMAIL_FROM` it starts, but nobody can sign up or reset a password. Only `GITHUB_REPO_URL`, `REPORT_THRESHOLD`, `INVITATION_EXPIRY_HOURS` and `MAX_UPLOAD_MB` are ever sent to the browser (via `/api/config`).
 
 ## Testing
 

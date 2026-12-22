@@ -87,8 +87,9 @@ function validateConfig() {
   if (isProduction) {
     if (!config.sessionSecret) problems.push('SESSION_SECRET is required in production.');
     else if (config.sessionSecret.length < 32) problems.push('SESSION_SECRET must be at least 32 characters long.');
-    if (!config.supabaseUrl) problems.push('SUPABASE_URL is required in production (needed for profile pictures).');
-    if (!config.supabaseServiceRoleKey) problems.push('SUPABASE_SERVICE_ROLE_KEY is required in production.');
+    if (!config.supabaseUrl || !config.supabaseServiceRoleKey) {
+      console.warn('[config] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set. Profile picture uploads will be disabled.');
+    }
   } else if (!env.SESSION_SECRET) {
     console.warn('[config] SESSION_SECRET is not set. Using an insecure development secret.');
   }
