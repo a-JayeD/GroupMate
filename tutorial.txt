@@ -512,9 +512,9 @@ deploy ভাঙা হলে পুরনো version চালু রাখব�
 Link টা students দের সাথে share করতে পারেন।
 
 ---- Launch এর আগে অবশ্যই ----
-supabase/seed.sql এ যে faculty এবং supervisor এর নাম আছে সেগুলো
-কাল্পনিক (placeholder)। Course code এবং group size ও উদাহরণ মাত্র।
-Launch এর আগে ধাপ ১১ অনুযায়ী আপনার department এর আসল তালিকা বসান।
+supabase/seed.sql এ UIU এর CSE ও EEE course এবং faculty তালিকা আছে।
+সব faculty কে FYDP supervisor হিসেবেও দেখানো হয়। কেউ supervisor না হলে
+supervisors table এ তার active_status = false করে দিন (ধাপ ১১)।
 
 ---- Footer ছবি (optional) ----
 Footer এ ছবি দেখাতে চাইলে এই দুইটা ফাইল যোগ করুন:
@@ -562,7 +562,7 @@ Supabase -> বাম menu -> "Table Editor":
 
   নতুন Course যোগ:
     courses table -> "Insert row"
-      course_code         : যেমন CSE 3411
+      course_code         : ছোট নাম, যেমন SAD (optional)
       course_name         : course এর নাম
       maximum_group_size  : সর্বোচ্চ কতজন এক group এ (যেমন 5)
       is_fydp             : FYDP course হলে true, না হলে false
@@ -710,8 +710,7 @@ Launch এর আগে প্রতিটি টিক দিন:
       বন্ধ করবেন না)
   [ ] profile-pictures bucket এ কোনো write policy যোগ করা হয়নি
   [ ] Database password শক্তিশালী এবং নিরাপদে সংরক্ষিত
-  [ ] seed.sql এর কাল্পনিক faculty/supervisor নাম আসল তালিকা দিয়ে
-      বদলানো হয়েছে
+  [ ] Course, faculty আর supervisor তালিকা ঠিক আছে কিনা দেখা হয়েছে
 
 জেনে রাখুন (সিস্টেমের সীমাবদ্ধতা):
   - UIU email verify করা হয়, কিন্তু Student ID টা university র তালিকার

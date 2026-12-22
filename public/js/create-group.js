@@ -35,6 +35,35 @@ function chip(item, selected, kind) {
   return `<button type="button" class="chip" data-chip="${kind}" data-id="${item.id}" aria-pressed="${selected.has(item.id)}">${icon('check')}<span>${esc(item.name)}</span></button>`;
 }
 
+/** A list of people to pick from. Long lists scroll and can be searched by name or short code. */
+function chipPicker(items, selected, kind, emptyText) {
+  const label = kind === 'faculty' ? 'faculty' : 'supervisors';
+  const chips = items.map((item) => chip(item, selected, kind)).join('');
+  if (!chips) return `<span class="muted small">${emptyText}</span>`;
+  return `
+    <div class="input-wrap">
+      ${icon('search')}
+      <input class="input" type="search" data-chip-search="${kind}" placeholder="Search by name or short code" aria-label="Search ${label}" autocomplete="off" />
+    </div>
+    <div class="chip-select chip-select--scroll" role="group" aria-labelledby="${kind}-label" data-chip-list="${kind}">
+      ${chips}
+      <span class="muted small" data-chip-empty hidden>No match. Try another spelling.</span>
+    </div>`;
+}
+
+/** Selected people stay visible, so nobody is picked without being seen. */
+function filterChips(kind, text) {
+  const term = text.trim().toLowerCase();
+  const list = $(`[data-chip-list="${kind}"]`);
+  let matches = 0;
+  for (const el of list.querySelectorAll('[data-chip]')) {
+    const match = el.textContent.toLowerCase().includes(term);
+    if (match) matches += 1;
+    el.hidden = !match && el.getAttribute('aria-pressed') !== 'true';
+  }
+  list.querySelector('[data-chip-empty]').hidden = matches > 0;
+}
+
 function importanceChoices(current) {
   return Object.entries(IMPORTANCE)
     .map(
@@ -138,17 +167,13 @@ function render() {
         <div class="form">
           <div class="field">
             <span class="label" id="faculty-label">Preferred faculty</span>
-            <div class="chip-select" role="group" aria-labelledby="faculty-label">
-              ${catalog.faculties.map((f) => chip(f, selectedFaculties, 'faculty')).join('') || '<span class="muted small">No faculty listed yet.</span>'}
-            </div>
-            <div class="hint">Select as many as you like.</div>
+            ${chipPicker(catalog.faculties, selectedFaculties, 'faculty', 'No faculty listed yet.')}
+            <div class="hint">Select up to 10.</div>
           </div>
           <div class="field" data-supervisor-field hidden>
             <span class="label" id="supervisor-label"><span>Preferred supervisor <span class="badge badge-accent">FYDP</span></span></span>
-            <div class="chip-select" role="group" aria-labelledby="supervisor-label">
-              ${catalog.supervisors.map((s) => chip(s, selectedSupervisors, 'supervisor')).join('') || '<span class="muted small">No supervisors listed yet.</span>'}
-            </div>
-            <div class="hint">Only shown for the Final Year Design Project.</div>
+            ${chipPicker(catalog.supervisors, selectedSupervisors, 'supervisor', 'No supervisors listed yet.')}
+            <div class="hint">Select up to 10. Only shown for the Final Year Design Project.</div>
           </div>
         </div>
       </section>
@@ -211,7 +236,7 @@ function minSize() {
 
 function maxSize() {
   const course = currentCourse();
-  return course ? course.maxGroupSize : 10;
+  return course ? course.maxGroupSize : 5;
 }
 
 function updateSizeUi() {
@@ -277,6 +302,13 @@ function bindEvents() {
       remove.closest('[data-member-row]').remove();
       updateSizeUi();
     }
+  });
+
+  $$('[data-chip-search]').forEach((input) => {
+    input.addEventListener('input', () => filterChips(input.dataset.chipSearch, input.value));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') event.preventDefault(); // don't publish the group
+    });
   });
 
   $('#projectIdea').addEventListener('input', updateIdeaCount);

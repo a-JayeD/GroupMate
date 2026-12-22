@@ -14,7 +14,7 @@ function groupMeta(item) {
   const g = item.group;
   return `
     <div class="list-item__meta">
-      <span>${esc(g.courseCode)} · ${esc(g.termName)}</span>
+      <span>${esc(g.courseCode || g.courseName)} · ${esc(g.termName)}</span>
       <span>${icon('users', 'icon-sm')} ${g.memberCount}/${g.maximumMembers}</span>
       <span>by ${esc(g.creatorName)}</span>
     </div>`;

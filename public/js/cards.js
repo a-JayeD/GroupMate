@@ -55,7 +55,7 @@ export function groupCard(group, { variant = 'explore' } = {}) {
         <div class="grow">
           <h3 class="group-card__title"><a href="/group?id=${group.id}">${esc(group.groupName)}</a></h3>
           <div class="group-card__course">
-            ${badge(group.course.code, 'accent')}
+            ${group.course.code ? badge(group.course.code, 'accent') : ''}
             <span>${esc(group.course.name)}</span>
           </div>
         </div>
