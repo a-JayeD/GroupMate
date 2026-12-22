@@ -69,22 +69,14 @@ function renderTabBar(page, unread) {
   document.body.classList.add('has-tabbar');
 }
 
-/** Footer with project attribution and the optional GitHub star link. */
-async function renderFooter() {
-  const footer = document.getElementById('app-footer');
-  if (!footer) return;
-  const people = [
-    { role: 'Idea by', name: 'Md. Ashique Iqbal', photo: '/assets/asique.jpg' },
-    { role: 'Developer', name: 'Md. Ali Arman Jayed', photo: '/assets/jayed.jpg' },
-  ];
-  footer.className = 'app-footer';
-  footer.innerHTML = `
-    <div class="container">
-      <div class="app-footer__inner">
-        <div class="credits">
-          ${people
-            .map(
-              (p) => `
+const CREDITS = [
+  { role: 'Idea by', name: 'Md. Ashique Iqbal', photo: '/assets/asique.jpg' },
+  { role: 'Developer', name: 'Md. Ali Arman Jayed', photo: '/assets/jayed.jpg' },
+];
+
+function creditsHtml() {
+  const people = CREDITS.map(
+    (p) => `
             <div class="credit">
               ${avatar(p.name, p.photo)}
               <div>
@@ -92,9 +84,19 @@ async function renderFooter() {
                 <div class="credit__name">${esc(p.name)}</div>
               </div>
             </div>`
-            )
-            .join('')}
-        </div>
+  );
+  return `<div class="credits">${people.join('')}</div>`;
+}
+
+/** Footer with the optional GitHub star link. Only the login page also credits the people behind the project. */
+async function renderFooter() {
+  const footer = document.getElementById('app-footer');
+  if (!footer) return;
+  footer.className = 'app-footer';
+  footer.innerHTML = `
+    <div class="container">
+      <div class="app-footer__inner">
+        ${document.body.dataset.page === 'login' ? creditsHtml() : ''}
         <div class="footer-meta">
           <span>ProjectMate · Find your people. Build better projects.</span>
           <span data-github></span>
