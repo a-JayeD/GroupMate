@@ -76,7 +76,7 @@ function createApp({ storage = null, mailer = createConsoleMailer() } = {}) {
         tableName: 'session',
         createTableIfMissing: false,
         disableTouch: true,
-        pruneSessionInterval: config.isTest ? false : 60 * 15,
+        pruneSessionInterval: config.isTest || process.env.VERCEL ? false : 60 * 15,
       }),
       name: 'pm.sid',
       secret: config.sessionSecret,
