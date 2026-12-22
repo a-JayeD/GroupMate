@@ -314,6 +314,7 @@ BREVO_API_KEY না দিলে code টা email এ না গিয়ে t
 
     [migrate] applied 001_initial_schema.sql
     [migrate] applied 002_email_verification.sql
+    [migrate] applied 003_password_reset.sql
     [migrate] seed data applied
     ProjectMate is running on http://localhost:3000 (development)
 
@@ -646,6 +647,14 @@ Local এ হলে terminal এর error message পড়ুন।
         থাকবে। BREVO_API_KEY ঠিক আছে কিনা, EMAIL_FROM Brevo তে verify
         করা কিনা, এবং দিনের ৩০০ email শেষ কিনা দেখুন।
 -------------------------------------------------------------------
+সমস্যা: "Email is not configured on this server yet"
+সমাধান: Hosting এর Environment এ BREVO_API_KEY আর EMAIL_FROM দিন, তারপর
+        আবার deploy (redeploy) করুন।
+-------------------------------------------------------------------
+সমস্যা: Password ভুলে গেছি
+সমাধান: Login page এ "Forgot password?" চাপুন। UIU email দিন, email এ আসা
+        code আর নতুন password দিন।
+-------------------------------------------------------------------
 সমস্যা: পুরনো account এ Student ID দিয়ে login হচ্ছে না
 সমাধান: এখন login হয় email দিয়ে। "Create an account" এ গিয়ে UIU email
         verify করুন, একই Student ID দিন, তারপর পুরনো password দিন।
@@ -704,7 +713,7 @@ Launch এর আগে প্রতিটি টিক দিন:
     সাথে মেলানো হয় না। ভুল করে কেউ group এ যুক্ত হলে সে নিজেই
     leave করতে পারে।
   - কোনো admin dashboard নেই। Data পরিবর্তন Supabase থেকে করতে হয়।
-  - Notification শুধু app এর ভিতরে — email এ শুধু verification code যায়।
+  - Notification শুধু app এর ভিতরে — email এ শুধু verification আর password reset code যায়।
 
 
 =====================================================================
@@ -724,8 +733,8 @@ SESSION_MAX_AGE_DAYS        না               7                  Login কত
 SUPABASE_URL                production এ হ্যাঁ —                  Supabase project URL
 SUPABASE_SERVICE_ROLE_KEY   production এ হ্যাঁ —                  ছবি upload এর secret key
 SUPABASE_STORAGE_BUCKET     না               profile-pictures   ছবির bucket এর নাম
-BREVO_API_KEY               production এ হ্যাঁ —                  Verification code পাঠানোর key
-EMAIL_FROM                  production এ হ্যাঁ —                  যে address থেকে code যাবে
+BREVO_API_KEY               email এর জন্য     —                  Verification code পাঠানোর key
+EMAIL_FROM                  email এর জন্য     —                  যে address থেকে code যাবে
 EMAIL_FROM_NAME             না               ProjectMate        Sender এর নাম
 MAX_UPLOAD_MB               না               2                  ছবির সর্বোচ্চ size (MB)
 GITHUB_REPO_URL             না               —                  Footer এ GitHub link

@@ -190,6 +190,82 @@ describe('Accounts and profiles', () => {
     assert.equal((await login('old-password')).status, 401);
   });
 
+  test('resets a forgotten password and logs out other devices', async () => {
+    const student = await h.registerStudent(app, '011221070');
+    const email = h.emailFor('011221070');
+    h.inbox.delete(email);
+
+    const agent = h.request.agent(app);
+    const forgot = await agent.post('/api/auth/password/forgot').send({ email });
+    assert.equal(forgot.status, 200);
+    const code = h.inbox.get(email);
+    assert.equal(JSON.stringify(forgot.body).includes(code), false);
+    assert.equal((await agent.get('/api/auth/password/forgot')).body.step, 'code');
+    assert.equal((await agent.post('/api/auth/password/forgot').send({ email })).body.code, 'CODE_COOLDOWN');
+
+    const body = { code, password: 'brand-new-pass', confirmPassword: 'brand-new-pass' };
+    assert.equal((await h.request(app).post('/api/auth/password/reset').send(body)).status, 410, 'only the browser that asked');
+    const wrong = await agent.post('/api/auth/password/reset').send({ ...body, code: code === '000000' ? '000001' : '000000' });
+    assert.equal(wrong.body.code, 'CODE_INVALID');
+    assert.equal((await agent.post('/api/auth/password/reset').send({ ...body, confirmPassword: 'other-pass' })).status, 400);
+    assert.equal((await student.get('/api/auth/me')).status, 200, 'nothing changed yet');
+
+    const done = await agent.post('/api/auth/password/reset').send(body);
+    assert.equal(done.status, 200);
+    assert.equal(done.body.user.studentId, '011221070');
+    assert.equal((await agent.get('/api/auth/me')).status, 200, 'logged in after the reset');
+    assert.equal((await student.get('/api/auth/me')).status, 401, 'older sessions are ended');
+    assert.equal((await h.query('SELECT 1 FROM password_resets WHERE email = $1', [email])).rowCount, 0);
+
+    const login = (password) => h.request(app).post('/api/auth/login').send({ email, password });
+    assert.equal((await login(h.PASSWORD)).status, 401);
+    assert.equal((await login('brand-new-pass')).status, 200);
+  });
+
+  test('a reset code allows five attempts and ten requests a day', async () => {
+    await h.registerStudent(app, '011221071');
+    const email = h.emailFor('011221071');
+    const agent = h.request.agent(app);
+    await agent.post('/api/auth/password/forgot').send({ email });
+    const code = h.inbox.get(email);
+    const send = (value) =>
+      agent.post('/api/auth/password/reset').send({ code: value, password: 'brand-new-pass', confirmPassword: 'brand-new-pass' });
+    const wrong = code === '000000' ? '000001' : '000000';
+    const guesses = await Promise.all(Array.from({ length: 8 }, () => send(wrong)));
+    assert.equal(guesses.filter((r) => r.body.code === 'CODE_INVALID').length, 5);
+    assert.equal((await send(code)).body.code, 'CODE_EXPIRED');
+
+    await h.query("UPDATE password_resets SET codes_sent = 10, last_sent_at = now() - interval '2 hours' WHERE email = $1", [email]);
+    const limited = await agent.post('/api/auth/password/forgot').send({ email });
+    assert.equal(limited.status, 429);
+    assert.match(limited.body.error, /tomorrow/);
+  });
+
+  test('a reset request does not reveal whether an account exists', async () => {
+    const known = h.emailFor('011221071');
+    const unknown = 'nobody@bscse.uiu.ac.bd';
+    await h.query('DELETE FROM password_resets');
+    const ask = (email) => h.request(app).post('/api/auth/password/forgot').send({ email });
+    const [a, b] = [await ask(known), await ask(unknown)];
+    assert.equal(a.status, b.status);
+    assert.deepEqual({ ...a.body, email: '' }, { ...b.body, email: '' });
+    assert.equal(h.inbox.has(unknown), false, 'no email is sent');
+    assert.equal((await ask(unknown)).body.code, (await ask(known)).body.code, 'same cooldown');
+    assert.equal((await ask('someone@gmail.com')).status, 400);
+  });
+
+  test('without email settings, codes are refused but login still works', async () => {
+    const plain = h.makeApp({ mailer: null });
+    const start = await h
+      .request(plain)
+      .post('/api/auth/signup/start')
+      .send({ email: 'new@bscse.uiu.ac.bd', password: h.PASSWORD, confirmPassword: h.PASSWORD });
+    assert.equal(start.status, 503);
+    assert.equal((await h.request(plain).post('/api/auth/password/forgot').send({ email: h.emailFor('011221001') })).status, 503);
+    const login = await h.request(plain).post('/api/auth/login').send({ email: h.emailFor('011221001'), password: h.PASSWORD });
+    assert.equal(login.status, 200);
+  });
+
   test('logs in with the correct password and rejects an incorrect one', async () => {
     const wrong = await h.request(app).post('/api/auth/login').send({ email: h.emailFor('011221001'), password: 'wrong-password' });
     assert.equal(wrong.status, 401);

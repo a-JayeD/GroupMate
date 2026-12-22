@@ -4,7 +4,7 @@
  */
 import { api } from './api.js';
 import { initGuestPage } from './app.js';
-import { $, $$, fillDepartments, firstName, flash, initPasswordToggles, setFieldError, showFormError, withLoading } from './ui.js';
+import { $, $$, fillDepartments, firstName, flash, initPasswordToggles, showFormError, startCountdown, validate, withLoading } from './ui.js';
 
 const STEPS = ['email', 'code', 'details'];
 const GUEST = { redirectOn401: false };
@@ -13,7 +13,6 @@ const emailForm = $('#email-form');
 const codeForm = $('#code-form');
 const detailsForm = $('#details-form');
 const resendButton = $('[data-resend]');
-let resendTimer = null;
 
 initGuestPage();
 initPasswordToggles();
@@ -35,21 +34,8 @@ function showStep(step, { email, resendInSeconds = 0 } = {}) {
       el.textContent = email;
     });
   }
-  if (step === 'code') startResendCountdown(resendInSeconds);
+  if (step === 'code') startCountdown(resendButton, resendInSeconds);
   $(`[data-step="${step}"] input`).focus();
-}
-
-function startResendCountdown(seconds) {
-  clearInterval(resendTimer);
-  const availableAt = Date.now() + seconds * 1000;
-  const render = () => {
-    const left = Math.ceil((availableAt - Date.now()) / 1000);
-    resendButton.disabled = left > 0;
-    resendButton.firstElementChild.textContent = left > 0 ? `Resend code in ${left}s` : 'Resend code';
-    if (left <= 0) clearInterval(resendTimer);
-  };
-  resendTimer = setInterval(render, 1000);
-  render();
 }
 
 /** Run a step's request; show errors in that step's form. */
@@ -72,12 +58,6 @@ async function submitStep(form, button, action) {
       }
     }
   });
-}
-
-/** `checks` is a list of [input, error message or '']. Returns true when all are fine. */
-function validate(checks) {
-  checks.forEach(([input, message]) => setFieldError(input, message));
-  return checks.every(([, message]) => !message);
 }
 
 emailForm.addEventListener('submit', async (event) => {
@@ -118,7 +98,7 @@ resendButton.addEventListener('click', async () => {
     wait = result.resendInSeconds;
   });
   // After withLoading, which re-enables the button.
-  if (wait) startResendCountdown(wait);
+  if (wait) startCountdown(resendButton, wait);
 });
 
 $('[data-change-email]').addEventListener('click', () => showStep('email'));

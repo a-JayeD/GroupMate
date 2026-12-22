@@ -14,7 +14,7 @@ const PASSWORD = 'password123';
 /** Wipe all data and reload reference data. */
 async function resetDatabase() {
   await runMigrations({ log: () => {} });
-  await query(`TRUNCATE notifications, group_reports, join_requests, pending_signups, group_faculties, group_supervisors,
+  await query(`TRUNCATE notifications, group_reports, join_requests, pending_signups, password_resets, group_faculties, group_supervisors,
                         group_members, groups, students, session, supervisors, faculties, academic_terms, courses
                RESTART IDENTITY CASCADE`);
   await runSeed({ log: () => {} });
@@ -24,6 +24,9 @@ async function resetDatabase() {
 const inbox = new Map();
 const fakeMailer = {
   async sendVerificationCode(email, code) {
+    inbox.set(email, code);
+  },
+  async sendPasswordResetCode(email, code) {
     inbox.set(email, code);
   },
 };
